@@ -84,10 +84,19 @@ fun EditorCanvas(
             .testTag("editor_canvas"),
         contentAlignment = Alignment.Center
     ) {
-        if (isLoading || displayedBitmap == null) {
+        if (isLoading) {
             CircularProgressIndicator(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.testTag("editor_loading_indicator")
+            )
+            return@BoxWithConstraints
+        }
+        if (displayedBitmap == null) {
+            Text(
+                text = stringResource(R.string.error_load_image),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(24.dp)
             )
             return@BoxWithConstraints
         }

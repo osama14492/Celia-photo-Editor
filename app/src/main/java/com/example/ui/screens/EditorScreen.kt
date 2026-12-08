@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -144,6 +146,7 @@ fun EditorScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .windowInsetsPadding(WindowInsets.navigationBars)
+                .imePadding()
         ) {
             val isWideStudio = maxWidth >= 720.dp
 
@@ -154,6 +157,7 @@ fun EditorScreen(
                         canRedo = uiState.canRedo,
                         hasEdits = uiState.editState.hasEdits,
                         showGrid = showGrid,
+                        showGridButtonInBar = true,
                         onBack = handleBack,
                         onUndo = onUndo,
                         onRedo = onRedo,
@@ -237,6 +241,7 @@ fun EditorScreen(
                         canRedo = uiState.canRedo,
                         hasEdits = uiState.editState.hasEdits,
                         showGrid = showGrid,
+                        showGridButtonInBar = !uiState.editState.hasEdits,
                         onBack = handleBack,
                         onUndo = onUndo,
                         onRedo = onRedo,
@@ -269,30 +274,37 @@ fun EditorScreen(
                         tonalElevation = 3.dp
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            EditorActivePanel(
-                                uiState = uiState,
-                                selectedText = selectedText,
-                                defaultTextSeed = defaultTextSeed,
-                                onSelectFilter = onSelectFilter,
-                                onFilterIntensityChange = onFilterIntensityChange,
-                                onSelectAdjustment = onSelectAdjustment,
-                                onAdjustmentChange = onAdjustmentChange,
-                                onResetSingleAdjustment = onResetSingleAdjustment,
-                                onRotateLeft = onRotateLeft,
-                                onRotateRight = onRotateRight,
-                                onFlipH = onFlipH,
-                                onFlipV = onFlipV,
-                                onStraightenChange = onStraightenChange,
-                                onSelectAspectRatio = onSelectAspectRatio,
-                                onResetCrop = onResetCrop,
-                                onAddText = onAddText,
-                                onSelectText = onSelectText,
-                                onUpdateSelectedText = onUpdateSelectedText,
-                                onRemoveSelectedText = onRemoveSelectedText,
-                                onSelectFrame = onSelectFrame,
-                                onFrameThicknessChange = onFrameThicknessChange,
-                                onGestureEnd = onGestureEnd
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 260.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                EditorActivePanel(
+                                    uiState = uiState,
+                                    selectedText = selectedText,
+                                    defaultTextSeed = defaultTextSeed,
+                                    onSelectFilter = onSelectFilter,
+                                    onFilterIntensityChange = onFilterIntensityChange,
+                                    onSelectAdjustment = onSelectAdjustment,
+                                    onAdjustmentChange = onAdjustmentChange,
+                                    onResetSingleAdjustment = onResetSingleAdjustment,
+                                    onRotateLeft = onRotateLeft,
+                                    onRotateRight = onRotateRight,
+                                    onFlipH = onFlipH,
+                                    onFlipV = onFlipV,
+                                    onStraightenChange = onStraightenChange,
+                                    onSelectAspectRatio = onSelectAspectRatio,
+                                    onResetCrop = onResetCrop,
+                                    onAddText = onAddText,
+                                    onSelectText = onSelectText,
+                                    onUpdateSelectedText = onUpdateSelectedText,
+                                    onRemoveSelectedText = onRemoveSelectedText,
+                                    onSelectFrame = onSelectFrame,
+                                    onFrameThicknessChange = onFrameThicknessChange,
+                                    onGestureEnd = onGestureEnd
+                                )
+                            }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
                             EditorTabBar(
                                 activeTab = uiState.activeTab,
@@ -372,6 +384,7 @@ private fun EditorTopBar(
     canRedo: Boolean,
     hasEdits: Boolean,
     showGrid: Boolean,
+    showGridButtonInBar: Boolean,
     onBack: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
@@ -384,7 +397,7 @@ private fun EditorTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -443,21 +456,23 @@ private fun EditorTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            IconButton(
-                onClick = onToggleGrid,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("grid_toggle_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.GridOn,
-                    contentDescription = stringResource(R.string.cd_grid_toggle),
-                    tint = if (showGrid) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
+            if (showGridButtonInBar) {
+                IconButton(
+                    onClick = onToggleGrid,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("grid_toggle_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.GridOn,
+                        contentDescription = stringResource(R.string.cd_grid_toggle),
+                        tint = if (showGrid) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
             }
 
             if (hasEdits) {

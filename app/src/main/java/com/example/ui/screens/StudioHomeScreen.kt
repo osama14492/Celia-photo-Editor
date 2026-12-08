@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,7 +67,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -293,6 +294,7 @@ private fun HeroStudioCard(
     onPickPhoto: () -> Unit,
     onTakePhoto: () -> Unit
 ) {
+    val context = LocalContext.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -302,23 +304,27 @@ private fun HeroStudioCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(250.dp)
+                .height(IntrinsicSize.Min)
+                .heightIn(min = 248.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_studio_hero),
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(R.drawable.img_studio_hero)
+                    .crossfade(true)
+                    .build(),
                 contentDescription = stringResource(R.string.hero_title),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.matchParentSize()
             )
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.62f),
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.95f)
                             )
                         )
                     )
@@ -326,9 +332,10 @@ private fun HeroStudioCard(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Spacer(modifier = Modifier.height(36.dp))
                 Text(
                     text = stringResource(R.string.hero_title),
                     style = MaterialTheme.typography.headlineMedium,
@@ -346,9 +353,10 @@ private fun HeroStudioCard(
                     Button(
                         onClick = onPickPhoto,
                         modifier = Modifier
-                            .weight(1.4f)
+                            .weight(1.3f)
                             .height(50.dp)
                             .testTag("open_gallery_button"),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -358,12 +366,14 @@ private fun HeroStudioCard(
                         Icon(
                             imageVector = Icons.Rounded.AddPhotoAlternate,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.action_open_gallery),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -373,17 +383,20 @@ private fun HeroStudioCard(
                             .weight(1f)
                             .height(50.dp)
                             .testTag("take_photo_button"),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CameraAlt,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.action_take_photo),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -394,6 +407,7 @@ private fun HeroStudioCard(
 
 @Composable
 private fun SamplesSection(onOpenSample: (PhotoSource.SampleDrawable) -> Unit) {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -408,7 +422,9 @@ private fun SamplesSection(onOpenSample: (PhotoSource.SampleDrawable) -> Unit) {
             Text(
                 text = stringResource(R.string.section_samples_hint),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
@@ -428,8 +444,11 @@ private fun SamplesSection(onOpenSample: (PhotoSource.SampleDrawable) -> Unit) {
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                 ) {
                     Column {
-                        Image(
-                            painter = painterResource(id = sample.drawableRes),
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(sample.drawableRes)
+                                .crossfade(true)
+                                .build(),
                             contentDescription = stringResource(sample.titleRes),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier

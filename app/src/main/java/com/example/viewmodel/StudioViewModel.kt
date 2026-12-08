@@ -25,6 +25,8 @@ import com.example.model.TextOverlayItem
 import com.example.ui.theme.StudioThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -80,10 +82,41 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _exportState = MutableStateFlow<ExportUiState>(ExportUiState.Idle)
     val exportState: StateFlow<ExportUiState> = _exportState.asStateFlow()
 
-    private var renderJob: Job? = null
+    private val renderTriggers = MutableSharedFlow<Unit>(
+        replay = 0,
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
     private var loadJob: Job? = null
     private var pendingUndoBaseline: PhotoEditState? = null
     private var lastCameraUri: Uri? = null
+
+    init {
+        viewModelScope.launch {
+            renderTriggers.collect {
+                val snapshot = _editorState.value
+                val base = snapshot.originalBitmap ?: return@collect
+                val edit = snapshot.editState
+                val applyCropNow = snapshot.activeTab != EditorToolTab.CROP
+                val rendered = withContext(Dispatchers.Default) {
+                    PhotoProcessor.renderPreview(
+                        context = appContext,
+                        sourceBitmap = base,
+                        editState = edit,
+                        applyCrop = applyCropNow,
+                        applyOverlays = true
+                    )
+                }
+                _editorState.update { current ->
+                    if (current.originalBitmap === base) {
+                        current.copy(renderedBitmap = rendered)
+                    } else {
+                        current
+                    }
+                }
+            }
+        }
+    }
 
     fun createCameraCaptureUri(): Uri {
         val capturesDir = File(appContext.cacheDir, "captures").apply { mkdirs() }
@@ -101,13 +134,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openPhoto(source: PhotoSource) {
         loadJob?.cancel()
-        renderJob?.cancel()
         pendingUndoBaseline = null
         _exportState.value = ExportUiState.Idle
 
         _editorState.update {
             it.copy(
                 source = source,
+                originalBitmap = null,
+                renderedBitmap = null,
                 isLoadingImage = true,
                 errorMessageRes = null,
                 editState = PhotoEditState(),
@@ -121,7 +155,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         loadJob = viewModelScope.launch {
-            val loaded = PhotoProcessor.loadOrientedBitmap(appContext, source, maxDimension = 1280)
+            val loaded = PhotoProcessor.loadOrientedBitmap(appContext, source, maxDimension = 1080)
             if (loaded == null) {
                 _editorState.update {
                     it.copy(
@@ -472,22 +506,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun scheduleRender() {
-        val snapshot = _editorState.value
-        val base = snapshot.originalBitmap ?: return
-        val edit = snapshot.editState
-        val applyCropNow = snapshot.activeTab != EditorToolTab.CROP
-
-        renderJob?.cancel()
-        renderJob = viewModelScope.launch(Dispatchers.Default) {
-            val rendered = PhotoProcessor.renderPreview(
-                context = appContext,
-                sourceBitmap = base,
-                editState = edit,
-                applyCrop = applyCropNow,
-                applyOverlays = true
-            )
-            _editorState.update { it.copy(renderedBitmap = rendered) }
-        }
+        renderTriggers.tryEmit(Unit)
     }
 
     private fun computeCenteredAspectCrop(currentAspect: Float, targetAspect: Float): NormalizedCropRect {
