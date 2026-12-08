@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>استوديو الصور الشخصي</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/konva@9/konva.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 0; background: #121214; color: #fff;
+      display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+    }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; background: #1c1c21; border-bottom: 1px solid #2c2c35;
+    }
+    header h1 { font-size: 16px; margin: 0; color: #a78bfa; }
+    .top-actions { display: flex; gap: 8px; }
+    .btn {
+      border: none; border-radius: 8px; padding: 8px 12px; font-size: 13px;
+      font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      background: #2b2b36; color: #fff;
+    }
+    .btn-primary { background: #7c3aed; }
+    .btn-success { background: #10b981; color: #06281e; }
+    .btn-danger { background: #ef4444; }
+    .btn.active { background: #7c3aed; outline: 2px solid #c4b5fd; }
+
+    #workspace {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 10px; overflow: hidden; position: relative;
+      background-image: radial-gradient(#2a2a32 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    #canvas-container {
+      touch-action: none; /* يمنع سكرول الصفحة وقت الرسم أو المسح */
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      border-radius: 6px; overflow: hidden;
+      background: repeating-conic-gradient(#26262e 0% 25%, #1e1e24 0% 50%) 50% / 16px 16px;
+    }
+
+    #sub-panel {
+      background: #1c1c21; border-top: 1px solid #2c2c35;
+      padding: 10px 12px; display: none; flex-direction: column; gap: 8px;
+    }
+    #sub-panel.show { display: flex; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input[type="text"] {
+      flex: 1; min-width: 140px; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid #3f3f4e; background: #121214; color: #fff; font-size: 14px;
+    }
+    input[type="color"] {
+      width: 38px; height: 36px; border: none; border-radius: 6px; background: none; padding: 0;
+    }
+    input[type="range"] { flex: 1; accent-color: #7c3aed; }
+
+    nav.toolbar {
+      display: flex; justify-content: space-around; align-items: center;
+      background: #18181d; border-top: 1px solid #2c2c35; padding: 8px 4px;
+      overflow-x: auto; gap: 4px;
+    }
+    .tool-btn {
+      background: none; border: none; color: #a1a1aa; font-size: 11px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 6px 10px; border-radius: 8px; min-width: 60px; cursor: pointer;
+    }
+    .tool-btn span.icon { font-size: 18px; }
+    .tool-btn.active { color: #fff; background: #2b2b36; }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎨 محرر صوري</h1>
+    <div class="top-actions">
+      <label class="btn btn-primary" for="uploadMain">📁 صورة</label>
+      <input type="file" id="uploadMain" accept="image/*">
+      <button class="btn btn-success" onclick="saveImage()">💾 حفظ</button>
+    </div>
+  </header>
+
+  <div id="workspace">
+    <div id="canvas-container"></div>
+  </div>
+
+  <!-- لوحة تحكم الأداة المختارة -->
+  <div id="sub-panel"></div>
+
+  <!-- شريط الأدوات السفلي -->
+  <nav class="toolbar">
+    <button class="tool-btn" onclick="openPanel('text', this)"><span class="icon">✍️</span>نص / لصق</button>
+    <button class="tool-btn" onclick="openPanel('erase', this)"><span class="icon">🧹</span>مسح</button>
+    <button class="tool-btn" onclick="openPanel('bg', this)"><span class="icon">🖼️</span>خلفية</button>
+    <button class="tool-btn" onclick="openPanel('crop', this)"><span class="icon">✂️</span>قص</button>
+    <button class="tool-btn" onclick="deleteSelected()"><span class="icon">🗑️</span>حذف المحدد</button>
+  </nav>
+
+  <script>
+    const maxW = Math.min(window.innerWidth - 20, 480);
+    const maxH = window.innerHeight * 0.56;
+    let stageW = maxW, stageH = maxW;
+
+    const stage = new Konva.Stage({
+      container: 'canvas-container',
+      width: stageW,
+      height: stageH
+    });
+
+    // 3 طبقات: الخلفية، الصورة الأساسية + المسح، النصوص وأدوات القص
+    const bgLayer = new Konva.Layer();
+    const mainLayer = new Konva.Layer();
+    const textLayer = new Konva.Layer();
+    stage.add(bgLayer, mainLayer, textLayer);
+
+    const bgRect = new Konva.Rect({ x: 0, y: 0, width: stageW, height: stageH, fill: 'transparent' });
+    bgLayer.add(bgRect);
+
+    let bgImageNode = null;
+    let mainImageNode = null;
+    let isErasing = false;
+    let isDrawingErase = false;
+    let brushSize = 24;
+    let eraserLines = [];
+    let cropBox = null;
+
+    const tr = new Konva.Transformer({
+      keepRatio: true,
+      enabledAnchors: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+      borderStroke: '#7c3aed',
+      anchorStroke: '#7c3aed',
+      anchorFill: '#fff',
+      anchorSize: 12
+    });
+    textLayer.add(tr);
+
+    // إلغاء التحديد عند الضغط على الفراغ
+    stage.on('click tap', (e) => {
+      if (isErasing || cropBox) return;
+      if (e.target === stage || e.target === bgRect || e.target === bgImageNode || e.target === mainImageNode) {
+        tr.nodes([]);
+      }
+    });
+
+    // تحميل الصورة الأساسية
+    document.getElementById('uploadMain').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => loadMainImage(ev.target.result);
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+
+    function loadMainImage(src) {
+      const img = new Image();
+      img.onload = () => {
+        // ضبط أبعاد المسرح على أبعاد الصورة
+        const ratio = img.width / img.height;
+        stageW = maxW;
+        stageH = stageW / ratio;
+        if (stageH > maxH) {
+          stageH = maxH;
+          stageW = stageH * ratio;
+        }
+        resizeStage(stageW, stageH);
+
+        mainLayer.destroyChildren();
+        eraserLines = [];
+        mainImageNode = new Konva.Image({
+          image: img, x: 0, y: 0, width: stageW, height: stageH
+        });
+        mainLayer.add(mainImageNode);
+        mainLayer.draw();
+      };
+      img.src = src;
+    }
+
+    function resizeStage(w, h) {
+      stage.width(w);
+      stage.height(h);
+      bgRect.width(w);
+      bgRect.height(h);
+      if (bgImageNode) { bgImageNode.width(w); bgImageNode.height(h); }
+      bgLayer.draw();
+    }
+
+    // إدارة شريط الأدوات السفلي
+    function openPanel(type, btn) {
+      cancelCrop();
+      stopErasing();
+      document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+
+      const panel = document.getElementById('sub-panel');
+      panel.classList.add('show');
+
+      if (type === 'text') {
+        panel.innerHTML = `
+          <div class="row">
+            <input type="text" id="textInput" placeholder="اكتب كلامك هنا..." />
+            <button class="btn btn-primary" onclick="addTextFromInput()">إضافة</button>
+            <button class="btn" onclick="pasteFromClipboard()">📋 لصق نص</button>
+          </div>
+          <div class="row">
+            <span style="font-size:12px">لون النص:</span>
+            <input type="color" id="textColor" value="#ffffff" onchange="changeSelectedTextColor(this.value)">
+            <span style="font-size:12px; color:#a1a1aa">اسحب النص وكبّره بصوابعك</span>
+          </div>
+        `;
+      } else if (type === 'erase') {
+        startErasing();
+        panel.innerHTML = `
+          <div class="row">
+            <span style="font-size:12px">حجم الممحاة:</span>
+            <input type="range" min="6" max="70" value="${brushSize}" oninput="brushSize = Number(this.value)">
+            <button class="btn" onclick="undoErase()">↩️ تراجع</button>
+            <button class="btn btn-primary" onclick="closePanel()">تم</button>
+          </div>
+        `;
+      } else if (type === 'bg') {
+        panel.innerHTML = `
+          <div class="row">
+            <span style="font-size:12px">لون الخلفية:</span>
+            <input type="color" value="#1e293b" onchange="setBgColor(this.value)">
+            <label class="btn btn-primary" for="uploadBg">🖼️ صورة خلفية</label>
+            <input type="file" id="uploadBg" accept="image/*" onchange="setBgImage(event)">
+            <button class="btn" onclick="clearBg()">شفاف</button>
+          </div>
+        `;
+      } else if (type === 'crop') {
+        startCrop();
+        panel.innerHTML = `
+          <div class="row" style="justify-content: space-between;">
+            <span style="font-size:12px">حرّك المربع على الجزء المطلوب</span>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-danger" onclick="closePanel()">إلغاء</button>
+              <button class="btn btn-success" onclick="applyCrop()">✅ تطبيق القص</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function closePanel() {
+      cancelCrop();
+      stopErasing();
+      document.getElementById('sub-panel').classList.remove('show');
+      document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+    }
+
+    // --- 1. النصوص واللصق ---
+    function addTextFromInput() {
+      const inp = document.getElementById('textInput');
+      const val = inp.value.trim();
+      if (!val) return;
+      addText(val);
+      inp.value = '';
+    }
+
+    async function pasteFromClipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          document.getElementById('textInput').value = text;
+          addText(text);
+        } else {
+          alert('الحافظة فاضية! انسخ أي نص الأول.');
+        }
+      } catch (err) {
+        const manual = prompt('اعمل لصق للنص هنا:');
+        if (manual) addText(manual);
+      }
+    }
+
+    function addText(str) {
+      const color = document.getElementById('textColor')?.value || '#ffffff';
+      const txt = new Konva.Text({
+        text: str,
+        x: stageW / 4,
+        y: stageH / 3,
+        fontSize: 28,
+        fontFamily: 'Cairo',
+        fontStyle: 'bold',
+        fill: color,
+        draggable: true,
+        shadowColor: 'rgba(0,0,0,0.6)',
+        shadowBlur: 4,
+        shadowOffset: { x: 1, y: 1 }
+      });
+      txt.on('click tap', () => {
+        if (!isErasing && !cropBox) tr.nodes([txt]);
+      });
+      textLayer.add(txt);
+      tr.nodes([txt]);
+      textLayer.draw();
+    }
+
+    function changeSelectedTextColor(color) {
+      const nodes = tr.nodes();
+      if (nodes.length && nodes[0] instanceof Konva.Text) {
+        nodes[0].fill(color);
+        textLayer.draw();
+      }
+    }
+
+    function deleteSelected() {
+      const nodes = tr.nodes();
+      if (nodes.length && nodes[0] !== cropBox) {
+        nodes[0].destroy();
+        tr.nodes([]);
+        textLayer.draw();
+      } else {
+        alert('اضغط على أي نص ضفته الأول عشان تحدده وتمسحه.');
+      }
+    }
+
+    // --- 2. أداة المسح (الممحاة) ---
+    function startErasing() {
+      isErasing = true;
+      tr.nodes([]);
+      textLayer.listening(false);
+    }
+
+    function stopErasing() {
+      isErasing = false;
+      isDrawingErase = false;
+      textLayer.listening(true);
+    }
+
+    stage.on('mousedown touchstart', () => {
+      if (!isErasing) return;
+      isDrawingErase = true;
+      const pos = stage.getPointerPosition();
+      const line = new Konva.Line({
+        stroke: '#ffffff',
+        strokeWidth: brushSize,
+        globalCompositeOperation: 'destination-out',
+        lineCap: 'round',
+        lineJoin: 'round',
+        points: [pos.x, pos.y, pos.x, pos.y]
+      });
+      eraserLines.push(line);
+      mainLayer.add(line);
+    });
+
+    stage.on('mousemove touchmove', () => {
+      if (!isErasing || !isDrawingErase) return;
+      const lastLine = eraserLines[eraserLines.length - 1];
+      const pos = stage.getPointerPosition();
+      lastLine.points(lastLine.points().concat([pos.x, pos.y]));
+      mainLayer.batchDraw();
+    });
+
+    stage.on('mouseup touchend', () => { isDrawingErase = false; });
+
+    function undoErase() {
+      const last = eraserLines.pop();
+      if (last) {
+        last.destroy();
+        mainLayer.draw();
+      }
+    }
+
+    // --- 3. تغيير الخلفية ---
+    function setBgColor(color) {
+      if (bgImageNode) { bgImageNode.destroy(); bgImageNode = null; }
+      bgRect.fill(color);
+      bgLayer.draw();
+    }
+
+    function setBgImage(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          if (bgImageNode) bgImageNode.destroy();
+          bgImageNode = new Konva.Image({ image: img, x: 0, y: 0, width: stageW, height: stageH });
+          bgLayer.add(bgImageNode);
+          bgLayer.draw();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearBg() {
+      if (bgImageNode) { bgImageNode.destroy(); bgImageNode = null; }
+      bgRect.fill('transparent');
+      bgLayer.draw();
+    }
+
+    // --- 4. أداة القص ---
+    function startCrop() {
+      cancelCrop();
+      cropBox = new Konva.Rect({
+        x: stageW * 0.1,
+        y: stageH * 0.1,
+        width: stageW * 0.8,
+        height: stageH * 0.8,
+        stroke: '#10b981',
+        strokeWidth: 2,
+        dash: [6, 4],
+        fill: 'rgba(16, 185, 129, 0.12)',
+        draggable: true
+      });
+      textLayer.add(cropBox);
+      tr.keepRatio(false);
+      tr.rotateEnabled(false);
+      tr.enabledAnchors(['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right']);
+      tr.nodes([cropBox]);
+      textLayer.draw();
+    }
+
+    function cancelCrop() {
+      if (cropBox) {
+        cropBox.destroy();
+        cropBox = null;
+        tr.nodes([]);
+        tr.keepRatio(true);
+        tr.rotateEnabled(true);
+        tr.enabledAnchors(['top-left', 'top-right', 'bottom-left', 'bottom-right']);
+        textLayer.draw();
+      }
+    }
+
+    function applyCrop() {
+      if (!cropBox) return;
+      const box = cropBox.getClientRect();
+      const x = Math.max(0, box.x);
+      const y = Math.max(0, box.y);
+      const w = Math.min(stageW - x, box.width);
+      const h = Math.min(stageH - y, box.height);
+      cancelCrop();
+
+      if (w < 20 || h < 20) return;
+
+      const croppedUrl = stage.toDataURL({ x, y, width: w, height: h, pixelRatio: 2 });
+      clearBg();
+      textLayer.find('Text').forEach(t => t.destroy());
+      loadMainImage(croppedUrl);
+      closePanel();
+    }
+
+    // --- 5. حفظ الصورة ---
+    function saveImage() {
+      cancelCrop();
+      tr.nodes([]);
+      const dataURL = stage.toDataURL({ pixelRatio: 2 });
+      const link = document.createElement('a');
+      link.download = 'my-edited-photo.png';
+      link.href = dataURL;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>

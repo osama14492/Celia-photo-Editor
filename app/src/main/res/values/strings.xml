@@ -1,0 +1,144 @@
+<resources>
+    <string name="app_name">Celia Photo Editor</string>
+    <string name="studio_brand">Celia</string>
+    <string name="studio_subtitle">Photo Editor</string>
+    <string name="hero_title">Your Pocket Darkroom</string>
+    <string name="hero_subtitle">Precision light control, curated film tones, and crisp exports.</string>
+    <string name="action_open_gallery">Open Photo</string>
+    <string name="action_take_photo">Camera</string>
+    <string name="section_samples">Studio Samples</string>
+    <string name="section_samples_hint">Tap any photo to start editing</string>
+    <string name="sample_alpine">Alpine Golden Hour</string>
+    <string name="sample_portrait">Window Light Portrait</string>
+    <string name="sample_lisbon">Lisbon Blue Hour</string>
+    <string name="section_recent">Recent Exports</string>
+    <string name="recent_empty_title">No saved edits yet</string>
+    <string name="recent_empty_subtitle">Photos you export appear here for quick re-editing and sharing.</string>
+    <string name="cd_settings">Studio Settings</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_undo">Undo</string>
+    <string name="cd_redo">Redo</string>
+    <string name="cd_reset">Reset all edits</string>
+    <string name="cd_compare">Hold to compare original</string>
+    <string name="cd_grid_toggle">Toggle rule of thirds grid</string>
+    <string name="action_export">Export</string>
+    <string name="badge_original">ORIGINAL</string>
+    <string name="badge_edited">EDITED</string>
+
+    <!-- Editor Tabs -->
+    <string name="tab_filters">Filters</string>
+    <string name="tab_adjust">Adjust</string>
+    <string name="tab_crop">Crop</string>
+    <string name="tab_text">Text</string>
+    <string name="tab_frame">Frame</string>
+
+    <!-- Adjustments -->
+    <string name="adj_exposure">Exposure</string>
+    <string name="adj_contrast">Contrast</string>
+    <string name="adj_highlights">Highlights</string>
+    <string name="adj_shadows">Shadows</string>
+    <string name="adj_saturation">Saturation</string>
+    <string name="adj_vibrance">Vibrance</string>
+    <string name="adj_warmth">Warmth</string>
+    <string name="adj_tint">Tint</string>
+    <string name="adj_fade">Fade</string>
+    <string name="adj_vignette">Vignette</string>
+    <string name="adj_sharpness">Sharpness</string>
+    <string name="adj_sepia">Sepia</string>
+    <string name="label_filter_intensity">Intensity</string>
+
+    <!-- Filters -->
+    <string name="filter_original">Original</string>
+    <string name="filter_celia_warm">Celia Warm</string>
+    <string name="filter_nordic">Nordic</string>
+    <string name="filter_golden_hour">Golden</string>
+    <string name="filter_noir">Noir B&amp;W</string>
+    <string name="filter_silver">Silver</string>
+    <string name="filter_portra">Portra</string>
+    <string name="filter_matte">Matte</string>
+    <string name="filter_teal_amber">Cinematic</string>
+    <string name="filter_rose">Rosé</string>
+    <string name="filter_editorial">Editorial</string>
+    <string name="filter_midnight">Midnight</string>
+
+    <!-- Crop & Transform -->
+    <string name="crop_rotate_left">Rotate Left</string>
+    <string name="crop_rotate_right">Rotate Right</string>
+    <string name="crop_flip_h">Flip H</string>
+    <string name="crop_flip_v">Flip V</string>
+    <string name="crop_straighten">Straighten</string>
+    <string name="crop_free">Free</string>
+    <string name="crop_original">Original</string>
+    <string name="crop_square">1:1</string>
+    <string name="crop_portrait">4:5</string>
+    <string name="crop_three_four">3:4</string>
+    <string name="crop_four_three">4:3</string>
+    <string name="crop_wide">16:9</string>
+    <string name="crop_story">9:16</string>
+    <string name="crop_apply">Apply Crop</string>
+    <string name="crop_reset">Reset Crop</string>
+
+    <!-- Text Tool -->
+    <string name="text_add">Add Text</string>
+    <string name="text_placeholder">Tap to edit text</string>
+    <string name="text_default">Celia Studio</string>
+    <string name="text_size">Size</string>
+    <string name="text_opacity">Opacity</string>
+    <string name="text_backdrop">Backdrop</string>
+    <string name="text_delete">Remove</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_sans">Sans</string>
+    <string name="font_mono">Mono</string>
+
+    <!-- Frame Tool -->
+    <string name="frame_none">None</string>
+    <string name="frame_gallery">Gallery White</string>
+    <string name="frame_darkroom">Darkroom</string>
+    <string name="frame_cream">Warm Cream</string>
+    <string name="frame_rose">Rose Tint</string>
+    <string name="frame_polaroid">Polaroid</string>
+    <string name="frame_thickness">Border Width</string>
+
+    <!-- Export Screen -->
+    <string name="export_title">Export Photo</string>
+    <string name="export_dimensions">Output Resolution</string>
+    <string name="export_format">Format</string>
+    <string name="export_quality">Quality</string>
+    <string name="export_save_gallery">Save to Gallery</string>
+    <string name="export_share">Share Photo</string>
+    <string name="export_saving">Rendering high-res photo…</string>
+    <string name="export_saved_title">Saved to Gallery</string>
+    <string name="export_saved_subtitle">Your edited photo is stored in Pictures/Celia Photo Editor.</string>
+    <string name="export_done">Back to Studio</string>
+    <string name="export_error">Could not save photo. Please try again.</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_discard_title">Discard edits?</string>
+    <string name="dialog_discard_message">You have unsaved adjustments on this photo. Leaving now will discard them.</string>
+    <string name="dialog_discard_confirm">Discard</string>
+    <string name="dialog_keep_editing">Keep Editing</string>
+    <string name="dialog_reset_title">Reset all edits?</string>
+    <string name="dialog_reset_message">Restore the photo back to its original unedited state.</string>
+    <string name="dialog_reset_confirm">Reset</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_delete_recent">Remove from Recent Exports?</string>
+    <string name="dialog_delete">Remove</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Studio Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme_dark">Darkroom (Recommended)</string>
+    <string name="settings_theme_light">Light Studio</string>
+    <string name="settings_theme_system">Match System</string>
+    <string name="settings_export_defaults">Export Defaults</string>
+    <string name="settings_grid_overlay">Rule-of-Thirds Grid</string>
+    <string name="settings_grid_desc">Show subtle composition guides while editing</string>
+    <string name="settings_clear_history">Clear Recent Exports</string>
+    <string name="settings_clear_history_desc">Removes history thumbnails from Studio Home</string>
+    <string name="settings_history_cleared">Recent exports history cleared</string>
+    <string name="settings_about">About Celia Photo Editor</string>
+    <string name="settings_about_desc">All edits run locally on your device for full privacy and instant speed.</string>
+    <string name="settings_version">Version 1.0</string>
+    <string name="error_load_image">Unable to load selected photo.</string>
+    <string name="error_camera_launch">Camera is unavailable on this device.</string>
+</resources>

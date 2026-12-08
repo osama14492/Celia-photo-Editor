@@ -1,0 +1,144 @@
+<resources>
+    <string name="app_name">Celia Photo Editor</string>
+    <string name="studio_brand">Celia</string>
+    <string name="studio_subtitle">محرر الصور</string>
+    <string name="hero_title">غرفة التحميض الاحترافية</string>
+    <string name="hero_subtitle">ضبط دقيق للإضاءة، فلاتر سينمائية، وتصدير عالي الدقة.</string>
+    <string name="action_open_gallery">اختيار صورة</string>
+    <string name="action_take_photo">الكاميرا</string>
+    <string name="section_samples">نماذج الاستوديو</string>
+    <string name="section_samples_hint">اضغط على أي صورة لبدء التعديل فوراً</string>
+    <string name="sample_alpine">غروب القمم الجبلية</string>
+    <string name="sample_portrait">بورتريه إضاءة ناعمة</string>
+    <string name="sample_lisbon">أزقة لشبونة المسائية</string>
+    <string name="section_recent">التصديرات الأخيرة</string>
+    <string name="recent_empty_title">لا توجد تعديلات محفوظة بعد</string>
+    <string name="recent_empty_subtitle">الصور التي تصدرها ستظهر هنا لإعادة التعديل أو المشاركة السريعة.</string>
+    <string name="cd_settings">إعدادات الاستوديو</string>
+    <string name="cd_back">رجوع</string>
+    <string name="cd_undo">تراجع</string>
+    <string name="cd_redo">إعادة</string>
+    <string name="cd_reset">إعادة تعيين التعديلات</string>
+    <string name="cd_compare">اضغط مطولاً للمقارنة</string>
+    <string name="cd_grid_toggle">إظهار أو إخفاء شبكة الأثلاث</string>
+    <string name="action_export">تصدير</string>
+    <string name="badge_original">الأصل</string>
+    <string name="badge_edited">معدل</string>
+
+    <!-- Editor Tabs -->
+    <string name="tab_filters">الفلاتر</string>
+    <string name="tab_adjust">الضبط</string>
+    <string name="tab_crop">القص</string>
+    <string name="tab_text">النص</string>
+    <string name="tab_frame">الإطار</string>
+
+    <!-- Adjustments -->
+    <string name="adj_exposure">التعرض</string>
+    <string name="adj_contrast">التباين</string>
+    <string name="adj_highlights">الإبرازات</string>
+    <string name="adj_shadows">الظلال</string>
+    <string name="adj_saturation">التشبع</string>
+    <string name="adj_vibrance">الحيوية</string>
+    <string name="adj_warmth">الدفء</string>
+    <string name="adj_tint">الصبغة</string>
+    <string name="adj_fade">التلاشي</string>
+    <string name="adj_vignette">التظليل</string>
+    <string name="adj_sharpness">الحدة</string>
+    <string name="adj_sepia">سيبيا</string>
+    <string name="label_filter_intensity">قوة الفلتر</string>
+
+    <!-- Filters -->
+    <string name="filter_original">أصلي</string>
+    <string name="filter_celia_warm">دفء سيليا</string>
+    <string name="filter_nordic">بارد</string>
+    <string name="filter_golden_hour">ذهبي</string>
+    <string name="filter_noir">أبيض وأسود</string>
+    <string name="filter_silver">فضي</string>
+    <string name="filter_portra">بورترا</string>
+    <string name="filter_matte">مطفي</string>
+    <string name="filter_teal_amber">سينمائي</string>
+    <string name="filter_rose">وردي</string>
+    <string name="filter_editorial">تحريري</string>
+    <string name="filter_midnight">منتصف الليل</string>
+
+    <!-- Crop & Transform -->
+    <string name="crop_rotate_left">تدوير يسار</string>
+    <string name="crop_rotate_right">تدوير يمين</string>
+    <string name="crop_flip_h">قلب أفقي</string>
+    <string name="crop_flip_v">قلب عمودي</string>
+    <string name="crop_straighten">استقامة</string>
+    <string name="crop_free">حر</string>
+    <string name="crop_original">الأصلي</string>
+    <string name="crop_square">1:1</string>
+    <string name="crop_portrait">4:5</string>
+    <string name="crop_three_four">3:4</string>
+    <string name="crop_four_three">4:3</string>
+    <string name="crop_wide">16:9</string>
+    <string name="crop_story">9:16</string>
+    <string name="crop_apply">تطبيق القص</string>
+    <string name="crop_reset">إعادة القص</string>
+
+    <!-- Text Tool -->
+    <string name="text_add">إضافة نص</string>
+    <string name="text_placeholder">اكتب النص هنا</string>
+    <string name="text_default">استوديو سيليا</string>
+    <string name="text_size">الحجم</string>
+    <string name="text_opacity">الشفافية</string>
+    <string name="text_backdrop">خلفية</string>
+    <string name="text_delete">حذف</string>
+    <string name="font_serif">كلاسيكي</string>
+    <string name="font_sans">عصري</string>
+    <string name="font_mono">رقمي</string>
+
+    <!-- Frame Tool -->
+    <string name="frame_none">بدون</string>
+    <string name="frame_gallery">أبيض معرض</string>
+    <string name="frame_darkroom">داكن</string>
+    <string name="frame_cream">كريمي دافئ</string>
+    <string name="frame_rose">وردي ناعم</string>
+    <string name="frame_polaroid">بولارويد</string>
+    <string name="frame_thickness">سماكة الإطار</string>
+
+    <!-- Export Screen -->
+    <string name="export_title">تصدير الصورة</string>
+    <string name="export_dimensions">دقة الإخراج</string>
+    <string name="export_format">الصيغة</string>
+    <string name="export_quality">الجودة</string>
+    <string name="export_save_gallery">حفظ في المعرض</string>
+    <string name="export_share">مشاركة الصورة</string>
+    <string name="export_saving">جارٍ تجهيز الصورة بدقة عالية…</string>
+    <string name="export_saved_title">تم الحفظ في المعرض</string>
+    <string name="export_saved_subtitle">تم حفظ صورتك المعدلة في مجلد Pictures/Celia Photo Editor.</string>
+    <string name="export_done">العودة للاستوديو</string>
+    <string name="export_error">تعذر حفظ الصورة. يرجى المحاولة مجدداً.</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_discard_title">تجاهل التعديلات؟</string>
+    <string name="dialog_discard_message">لديك تعديلات غير محفوظة. الخروج الآن سيفقد هذه التعديلات.</string>
+    <string name="dialog_discard_confirm">تجاهل</string>
+    <string name="dialog_keep_editing">متابعة التعديل</string>
+    <string name="dialog_reset_title">إعادة تعيين كل التعديلات؟</string>
+    <string name="dialog_reset_message">استعادة الصورة إلى حالتها الأصلية بدون تعديلات.</string>
+    <string name="dialog_reset_confirm">إعادة تعيين</string>
+    <string name="dialog_cancel">إلغاء</string>
+    <string name="dialog_delete_recent">إزالة من التصديرات الأخيرة؟</string>
+    <string name="dialog_delete">إزالة</string>
+
+    <!-- Settings -->
+    <string name="settings_title">إعدادات الاستوديو</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_theme_dark">غرفة التحميض الداكنة (موصى به)</string>
+    <string name="settings_theme_light">الاستوديو الفاتح</string>
+    <string name="settings_theme_system">مطابقة النظام</string>
+    <string name="settings_export_defaults">إعدادات التصدير الافتراضية</string>
+    <string name="settings_grid_overlay">شبكة الأثلاث</string>
+    <string name="settings_grid_desc">إظهار خطوط التوازن أثناء التعديل</string>
+    <string name="settings_clear_history">مسح سجل التصديرات</string>
+    <string name="settings_clear_history_desc">يزيل سجل الصور المصغرة من الشاشة الرئيسية</string>
+    <string name="settings_history_cleared">تم مسح سجل التصديرات الأخيرة</string>
+    <string name="settings_about">حول Celia Photo Editor</string>
+    <string name="settings_about_desc">تتم جميع المعالجات محلياً على جهازك لخصوصية تامة وسرعة فائقة.</string>
+    <string name="settings_version">الإصدار 1.0</string>
+    <string name="error_load_image">تعذر تحميل الصورة المحددة.</string>
+    <string name="error_camera_launch">الكاميرا غير متاحة على هذا الجهاز.</string>
+</resources>

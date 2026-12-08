@@ -1,0 +1,6 @@
+{
+  "name": "Celia Photo Editor",
+  "description": "Precision mobile photo editing studio with non-destructive color adjustments, film filters, crop & rotate, text & frame tools, and high-res export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
