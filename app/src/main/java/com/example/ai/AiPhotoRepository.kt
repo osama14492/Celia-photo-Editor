@@ -1,10 +1,14 @@
 package com.example.ai
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import com.example.R
 import com.example.model.AdjustmentType
 import com.example.model.AiActionType
+import com.example.util.LocaleHelper
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.ImagePart
@@ -43,7 +47,18 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "deadline exceeded"
 )
 
-class AiPhotoRepository {
+class AiPhotoRepository(private val appContext: Context) {
+
+    private fun ensureFirebaseReady() {
+        if (FirebaseApp.getApps(appContext).isEmpty()) {
+            val initialized = FirebaseApp.initializeApp(appContext)
+            if (initialized == null && FirebaseApp.getApps(appContext).isEmpty()) {
+                val msg = LocaleHelper.wrapContext(appContext)
+                    .getString(R.string.ai_error_firebase_unconfigured)
+                throw IllegalStateException(msg)
+            }
+        }
+    }
 
     private val imageEditModel: GenerativeModel by lazy {
         Firebase.ai.generativeModel(
@@ -92,6 +107,7 @@ class AiPhotoRepository {
         action: AiActionType,
         customPrompt: String
     ): Bitmap {
+        ensureFirebaseReady()
         val instruction = buildInstruction(action, customPrompt)
         val promptContent = content {
             image(inputBitmap)
@@ -111,6 +127,7 @@ class AiPhotoRepository {
     }
 
     suspend fun suggestSmartTone(inputBitmap: Bitmap): Map<AdjustmentType, Float> {
+        ensureFirebaseReady()
         val prompt = content {
             image(inputBitmap)
             text(

@@ -58,6 +58,7 @@ object EditStateSerializer {
                     put("fontStyle", layer.fontStyle.name)
                     put("hasBackdrop", layer.hasBackdrop)
                     put("opacity", layer.opacity.toDouble())
+                    put("rotationDeg", layer.rotationDeg.toDouble())
                     put("isVisible", layer.isVisible)
                     put("isLocked", layer.isLocked)
                 }
@@ -133,6 +134,7 @@ object EditStateSerializer {
                             fontStyle = fontStyle,
                             hasBackdrop = obj.optBoolean("hasBackdrop", true),
                             opacity = obj.optDouble("opacity", 1.0).toFloat(),
+                            rotationDeg = obj.optDouble("rotationDeg", 0.0).toFloat(),
                             isVisible = obj.optBoolean("isVisible", true),
                             isLocked = obj.optBoolean("isLocked", false)
                         )

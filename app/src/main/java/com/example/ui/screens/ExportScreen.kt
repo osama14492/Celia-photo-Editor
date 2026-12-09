@@ -72,7 +72,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.ExportFormat
+import com.example.model.ExportResolution
 import com.example.viewmodel.ExportUiState
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,13 +85,14 @@ fun ExportScreen(
     defaultQuality: Int,
     exportState: ExportUiState,
     onBack: () -> Unit,
-    onExport: (ExportFormat, Int) -> Unit,
+    onExport: (ExportFormat, Int, Int) -> Unit,
     onWriteExportToUri: (android.net.Uri, ExportFormat, Int) -> Unit,
     onDoneToStudio: () -> Unit
 ) {
     val context = LocalContext.current
     var selectedFormat by remember(defaultFormat) { mutableStateOf(defaultFormat) }
     var selectedQuality by remember(defaultQuality) { mutableIntStateOf(defaultQuality) }
+    var selectedResolution by remember { mutableStateOf(ExportResolution.ORIGINAL) }
     var launchedSafFallback by remember { mutableStateOf(false) }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
@@ -195,8 +198,16 @@ fun ExportScreen(
                                     shape = CircleShape,
                                     color = MaterialTheme.colorScheme.surfaceVariant
                                 ) {
+                                    val srcMax = max(previewBitmap.width, previewBitmap.height).coerceAtLeast(1)
+                                    val scale = if (srcMax > selectedResolution.maxDim) {
+                                        selectedResolution.maxDim.toFloat() / srcMax
+                                    } else {
+                                        1f
+                                    }
+                                    val outW = (previewBitmap.width * scale).roundToInt().coerceAtLeast(1)
+                                    val outH = (previewBitmap.height * scale).roundToInt().coerceAtLeast(1)
                                     Text(
-                                        text = "${previewBitmap.width} × ${previewBitmap.height} px",
+                                        text = "$outW × $outH px",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -234,6 +245,26 @@ fun ExportScreen(
                                         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                                     ),
                                     modifier = Modifier.testTag("export_format_${format.name.lowercase()}")
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.export_scale),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ExportResolution.entries.forEach { res ->
+                                FilterChip(
+                                    selected = selectedResolution == res,
+                                    onClick = { selectedResolution = res },
+                                    label = { Text(stringResource(res.labelRes)) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    modifier = Modifier.testTag("export_res_${res.name.lowercase()}")
                                 )
                             }
                         }
@@ -390,7 +421,7 @@ fun ExportScreen(
                         Button(
                             onClick = {
                                 launchedSafFallback = false
-                                onExport(selectedFormat, selectedQuality)
+                                onExport(selectedFormat, selectedQuality, selectedResolution.maxDim)
                             },
                             modifier = Modifier
                                 .fillMaxWidth()

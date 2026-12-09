@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.model.AdjustmentType
+import com.example.model.ExportResolution
 import com.example.model.FilterPreset
 import com.example.model.LayerItem
 import com.example.model.LayerKind
@@ -72,5 +73,20 @@ class ExampleUnitTest {
         assertEquals("ar", StudioLanguage.ARABIC.tag)
         assertEquals("en", StudioLanguage.ENGLISH.tag)
         assertEquals(null, StudioLanguage.SYSTEM.tag)
+    }
+
+    @Test
+    fun `new film filters export resolutions and layer rotation are configured`() {
+        val filters = FilterPreset.entries
+        assertTrue(filters.contains(FilterPreset.EMERALD))
+        assertTrue(filters.contains(FilterPreset.VELVET))
+        assertTrue(filters.contains(FilterPreset.CHROME))
+
+        assertEquals(3072, ExportResolution.ORIGINAL.maxDim)
+        assertEquals(2048, ExportResolution.HD_2048.maxDim)
+        assertEquals(1080, ExportResolution.SOCIAL_1080.maxDim)
+
+        val rotatedLayer = LayerItem(text = "CELIA", rotationDeg = -18f)
+        assertEquals(-18f, rotatedLayer.rotationDeg, 0.001f)
     }
 }

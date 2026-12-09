@@ -56,6 +56,10 @@
     <string name="sticker_free_ship">شحن مجاني</string>
     <string name="layer_add_watermark">علامة مائية</string>
     <string name="watermark_text">© Celia Studio</string>
+    <string name="layer_rotation">الزاوية</string>
+    <string name="layer_center">توسيط</string>
+    <string name="action_reset_zoom">إعادة 1×</string>
+    <string name="label_histogram">منحنى الإضاءة</string>
 
     <!-- AI Studio -->
     <string name="ai_studio_title">استوديو سيليا الذكي</string>
@@ -74,6 +78,8 @@
     <string name="ai_apply_action">تنفيذ بالذكاء الاصطناعي</string>
     <string name="ai_processing">جارٍ المعالجة بالذكاء الاصطناعي (قد تستغرق 30–60 ثانية)…</string>
     <string name="ai_done_badge">تم تطبيق تعديل الذكاء الاصطناعي</string>
+    <string name="ai_error_firebase_unconfigured">يتطلب الذكاء الاصطناعي السحابي ملف إعدادات Firebase في هذا البناء.</string>
+    <string name="ai_error_network">تعذر تنفيذ طلب الذكاء الاصطناعي. تحقق من اتصال الإنترنت وحاول مجدداً.</string>
 
     <!-- Design Studio Templates -->
     <string name="design_studio_title">استوديو التصميم</string>
@@ -132,6 +138,9 @@
     <string name="filter_rose">وردي</string>
     <string name="filter_editorial">تحريري</string>
     <string name="filter_midnight">منتصف الليل</string>
+    <string name="filter_emerald">زمردي</string>
+    <string name="filter_velvet">مخملي</string>
+    <string name="filter_chrome">كروم</string>
 
     <!-- Crop & Transform -->
     <string name="crop_rotate_left">تدوير يسار</string>
@@ -174,6 +183,10 @@
     <!-- Export Screen -->
     <string name="export_title">تصدير الصورة</string>
     <string name="export_dimensions">دقة الإخراج</string>
+    <string name="export_scale">حجم التصدير</string>
+    <string name="export_scale_original">الأصلي</string>
+    <string name="export_scale_hd">2048 بكسل</string>
+    <string name="export_scale_social">1080 بكسل</string>
     <string name="export_format">الصيغة</string>
     <string name="export_quality">الجودة</string>
     <string name="export_save_gallery">حفظ في المعرض</string>

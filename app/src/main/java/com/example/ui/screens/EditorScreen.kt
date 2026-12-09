@@ -818,6 +818,7 @@ private fun EditorActivePanel(
         EditorToolTab.ADJUST -> AdjustToolPanel(
             editState = uiState.editState,
             selectedAdjustment = uiState.selectedAdjustment,
+            luminanceHistogram = uiState.luminanceHistogram,
             onSelectAdjustment = onSelectAdjustment,
             onValueChange = onAdjustmentChange,
             onGestureEnd = onGestureEnd,

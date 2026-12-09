@@ -225,13 +225,15 @@ object PhotoProcessor {
         source: PhotoSource,
         editState: PhotoEditState,
         format: ExportFormat,
-        quality: Int
+        quality: Int,
+        maxDimension: Int = 3072
     ): ExportOutcome? = withContext(Dispatchers.IO) {
+        val cappedDim = maxDimension.coerceIn(720, 3072)
         val highRes = if (editState.aiBaseOverridePath != null) {
-            loadBitmapFromFilePath(editState.aiBaseOverridePath, maxDimension = 3072)
-                ?: loadOrientedBitmap(context, source, maxDimension = 3072)
+            loadBitmapFromFilePath(editState.aiBaseOverridePath, maxDimension = cappedDim)
+                ?: loadOrientedBitmap(context, source, maxDimension = cappedDim)
         } else {
-            loadOrientedBitmap(context, source, maxDimension = 3072)
+            loadOrientedBitmap(context, source, maxDimension = cappedDim)
         } ?: return@withContext null
 
         val rendered = renderPreview(
@@ -650,6 +652,28 @@ object PhotoProcessor {
         )
     }
 
+    fun computeLuminanceHistogram(bitmap: Bitmap, bins: Int = 32): List<Float> {
+        val safeBins = bins.coerceIn(8, 64)
+        val sampleW = min(96, bitmap.width).coerceAtLeast(1)
+        val sampleH = min(96, bitmap.height).coerceAtLeast(1)
+        val sampled = Bitmap.createScaledBitmap(bitmap, sampleW, sampleH, false)
+        val pixels = IntArray(sampleW * sampleH)
+        sampled.getPixels(pixels, 0, sampleW, 0, 0, sampleW, sampleH)
+        if (sampled !== bitmap) sampled.recycle()
+
+        val counts = IntArray(safeBins)
+        for (c in pixels) {
+            val r = (c ushr 16) and 0xFF
+            val g = (c ushr 8) and 0xFF
+            val b = c and 0xFF
+            val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+            val idx = (lum * (safeBins - 1)).roundToInt().coerceIn(0, safeBins - 1)
+            counts[idx]++
+        }
+        val peak = (counts.maxOrNull() ?: 1).coerceAtLeast(1).toFloat()
+        return counts.map { (it / peak).coerceIn(0.04f, 1f) }
+    }
+
     private fun applyVignette(source: Bitmap, vignettePercent: Float): Bitmap {
         val amount = (vignettePercent / 100f).coerceIn(0f, 1f)
         if (amount <= 0.01f) return source
@@ -776,6 +800,11 @@ object PhotoProcessor {
             val drawLeft = cx - maxTextWidth / 2f
             val drawTop = cy - layout.height / 2f
 
+            canvas.save()
+            if (abs(item.rotationDeg) > 0.25f) {
+                canvas.rotate(item.rotationDeg, cx, cy)
+            }
+
             if (item.hasBackdrop || item.kind == LayerKind.BADGE_STICKER) {
                 val padX = textSizePx * (if (item.kind == LayerKind.BADGE_STICKER) 0.72f else 0.55f)
                 val padY = textSizePx * (if (item.kind == LayerKind.BADGE_STICKER) 0.34f else 0.30f)
@@ -801,7 +830,6 @@ object PhotoProcessor {
                 canvas.drawRoundRect(rect, corner, corner, bgPaint)
             }
 
-            canvas.save()
             canvas.translate(drawLeft, drawTop)
             layout.draw(canvas)
             canvas.restore()
@@ -915,6 +943,35 @@ object PhotoProcessor {
                     0f, 0f, 0f, 1f, 0f
                 )
             )
+            FilterPreset.EMERALD -> ColorMatrix(
+                floatArrayOf(
+                    0.88f, 0.04f, 0f, 0f, -6f,
+                    0.02f, 1.12f, 0.04f, 0f, 8f,
+                    0.02f, 0.08f, 0.98f, 0f, 2f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+            FilterPreset.VELVET -> ColorMatrix(
+                floatArrayOf(
+                    1.10f, 0.02f, 0.06f, 0f, 6f,
+                    0f, 0.92f, 0.04f, 0f, -4f,
+                    0.08f, 0.02f, 1.08f, 0f, 10f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+            FilterPreset.CHROME -> ColorMatrix().apply {
+                setSaturation(0.32f)
+                postConcat(
+                    ColorMatrix(
+                        floatArrayOf(
+                            1.22f, 0f, 0f, 0f, -18f,
+                            0f, 1.22f, 0f, 0f, -18f,
+                            0f, 0f, 1.24f, 0f, -16f,
+                            0f, 0f, 0f, 1f, 0f
+                        )
+                    )
+                )
+            }
         }
         return blendColorMatrices(ColorMatrix(), target, intensity.coerceIn(0f, 1f))
     }

@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,7 +56,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -162,6 +167,7 @@ fun FiltersToolPanel(
 fun AdjustToolPanel(
     editState: PhotoEditState,
     selectedAdjustment: AdjustmentType,
+    luminanceHistogram: List<Float> = emptyList(),
     onSelectAdjustment: (AdjustmentType) -> Unit,
     onValueChange: (AdjustmentType, Float) -> Unit,
     onGestureEnd: () -> Unit,
@@ -180,14 +186,27 @@ fun AdjustToolPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            if (luminanceHistogram.isNotEmpty()) {
+                LuminanceHistogramBadge(
+                    bins = luminanceHistogram,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .testTag("adjust_histogram")
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+
             FilledTonalButton(
                 onClick = onAutoEnhance,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
-                    .height(36.dp)
+                    .minimumInteractiveComponentSize()
                     .testTag("local_auto_fix_button")
             ) {
                 Icon(
@@ -513,14 +532,14 @@ private fun LabeledSliderRow(
                     IconButton(
                         onClick = onReset,
                         modifier = Modifier
-                            .size(32.dp)
+                            .minimumInteractiveComponentSize()
                             .testTag("${testTag}_reset")
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
                             contentDescription = stringResource(R.string.cd_reset),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -608,6 +627,70 @@ private fun adjustmentIcon(type: AdjustmentType): ImageVector = when (type) {
     AdjustmentType.SHARPNESS -> Icons.Outlined.HdrStrong
     AdjustmentType.GRAIN -> Icons.Outlined.Grain
     AdjustmentType.SEPIA -> Icons.Outlined.Palette
+}
+
+@Composable
+private fun LuminanceHistogramBadge(
+    bins: List<Float>,
+    modifier: Modifier = Modifier
+) {
+    val lineColor = MaterialTheme.colorScheme.primary
+    val fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+    val guideColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.label_histogram),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Canvas(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(26.dp)
+            ) {
+                if (bins.isEmpty()) return@Canvas
+                drawLine(
+                    color = guideColor,
+                    start = Offset(0f, size.height),
+                    end = Offset(size.width, size.height),
+                    strokeWidth = 1.dp.toPx()
+                )
+                val count = bins.size
+                val stepX = size.width / (count - 1).coerceAtLeast(1)
+                val fillPath = Path().apply {
+                    moveTo(0f, size.height)
+                    bins.forEachIndexed { idx, v ->
+                        val x = idx * stepX
+                        val y = size.height * (1f - v.coerceIn(0f, 1f))
+                        lineTo(x, y)
+                    }
+                    lineTo(size.width, size.height)
+                    close()
+                }
+                val strokePath = Path().apply {
+                    bins.forEachIndexed { idx, v ->
+                        val x = idx * stepX
+                        val y = size.height * (1f - v.coerceIn(0f, 1f))
+                        if (idx == 0) moveTo(x, y) else lineTo(x, y)
+                    }
+                }
+                drawPath(fillPath, color = fillColor, style = Fill)
+                drawPath(strokePath, color = lineColor, style = Stroke(width = 1.6.dp.toPx()))
+            }
+        }
+    }
 }
 
 private fun formatSignedInt(value: Float): String {

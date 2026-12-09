@@ -56,7 +56,10 @@ enum class FilterPreset(@StringRes val labelRes: Int) {
     TEAL_AMBER(R.string.filter_teal_amber),
     ROSE(R.string.filter_rose),
     EDITORIAL(R.string.filter_editorial),
-    MIDNIGHT(R.string.filter_midnight)
+    MIDNIGHT(R.string.filter_midnight),
+    EMERALD(R.string.filter_emerald),
+    VELVET(R.string.filter_velvet),
+    CHROME(R.string.filter_chrome)
 }
 
 enum class CropAspectRatio(
@@ -115,6 +118,7 @@ data class LayerItem(
     val fontStyle: TextFontStyle = TextFontStyle.SERIF,
     val hasBackdrop: Boolean = true,
     val opacity: Float = 1.0f,
+    val rotationDeg: Float = 0f,
     val isVisible: Boolean = true,
     val isLocked: Boolean = false
 )
@@ -132,6 +136,12 @@ enum class ExportFormat(val label: String, val extension: String, val mimeType: 
     JPEG("JPEG", "jpg", "image/jpeg"),
     PNG("PNG", "png", "image/png"),
     WEBP("WEBP", "webp", "image/webp")
+}
+
+enum class ExportResolution(val maxDim: Int, @StringRes val labelRes: Int) {
+    ORIGINAL(3072, R.string.export_scale_original),
+    HD_2048(2048, R.string.export_scale_hd),
+    SOCIAL_1080(1080, R.string.export_scale_social)
 }
 
 enum class AiActionType(@StringRes val labelRes: Int, @StringRes val descRes: Int) {

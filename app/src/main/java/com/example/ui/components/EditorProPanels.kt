@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.AutoFixOff
+import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -436,6 +437,17 @@ fun LayersToolPanel(
             )
 
             PanelSlider(
+                label = stringResource(R.string.layer_rotation),
+                value = selectedLayer.rotationDeg,
+                valueRange = -45f..45f,
+                displayText = "${selectedLayer.rotationDeg.roundToInt()}°",
+                onValueChange = { angle ->
+                    onUpdateSelectedLayer { it.copy(rotationDeg = angle) }
+                },
+                testTag = "layer_rotation_slider"
+            )
+
+            PanelSlider(
                 label = stringResource(R.string.layer_opacity),
                 value = selectedLayer.opacity,
                 valueRange = 0.2f..1.0f,
@@ -445,6 +457,33 @@ fun LayersToolPanel(
                 },
                 testTag = "layer_opacity_slider"
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                FilledTonalButton(
+                    onClick = {
+                        onUpdateSelectedLayer { it.copy(xNorm = 0.5f, yNorm = 0.5f, rotationDeg = 0f) }
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("layer_center_button"),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CenterFocusStrong,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.layer_center),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
         }
     }
 }
@@ -796,27 +835,34 @@ private fun SwatchPickerRow(
     tagPrefix: String,
     onSelect: (Int) -> Unit
 ) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         items(layerSwatches.indices.toList()) { idx ->
             val swatch = layerSwatches[idx]
             val isSelected = selectedIndex == idx
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .minimumInteractiveComponentSize()
                     .clip(CircleShape)
-                    .background(swatch)
-                    .border(
-                        width = if (isSelected) 3.dp else 1.dp,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outline
-                        },
-                        shape = CircleShape
-                    )
                     .clickable { onSelect(idx) }
-                    .testTag("${tagPrefix}_$idx")
-            )
+                    .testTag("${tagPrefix}_$idx"),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(swatch)
+                        .border(
+                            width = if (isSelected) 3.dp else 1.dp,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            },
+                            shape = CircleShape
+                        )
+                )
+            }
         }
     }
 }

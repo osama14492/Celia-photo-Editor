@@ -2,7 +2,10 @@ package com.example.util
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.AssetManager
 import android.content.res.Configuration
+import android.content.res.Resources
 import java.util.Locale
 
 enum class StudioLanguage(val tag: String?) {
@@ -39,26 +42,50 @@ object LocaleHelper {
         }
     }
 
-    fun wrapContext(base: Context): Context {
+    fun isRtl(context: Context, language: StudioLanguage): Boolean {
+        return resolveLocale(context, language).language.startsWith("ar", ignoreCase = true)
+    }
+
+    fun buildOverrideConfiguration(base: Context): Configuration? {
         val saved = getSavedLanguage(base)
-        if (saved == StudioLanguage.SYSTEM) return base
+        if (saved == StudioLanguage.SYSTEM) return null
         val locale = resolveLocale(base, saved)
+        Locale.setDefault(locale)
+        return Configuration(base.resources.configuration).apply {
+            setLocale(locale)
+            setLayoutDirection(locale)
+        }
+    }
+
+    fun localizedContext(base: Context, language: StudioLanguage = getSavedLanguage(base)): Context {
+        if (language == StudioLanguage.SYSTEM) return base
+        val locale = resolveLocale(base, language)
         Locale.setDefault(locale)
         val config = Configuration(base.resources.configuration).apply {
             setLocale(locale)
             setLayoutDirection(locale)
         }
-        return base.createConfigurationContext(config)
+        val configContext = base.createConfigurationContext(config)
+        return if (base is Activity) {
+            object : ContextWrapper(base) {
+                override fun getResources(): Resources = configContext.resources
+                override fun getAssets(): AssetManager = configContext.assets
+            }
+        } else {
+            configContext
+        }
     }
+
+    fun wrapContext(base: Context): Context = localizedContext(base, getSavedLanguage(base))
 
     fun switchLanguage(activity: Activity?, context: Context, language: StudioLanguage) {
         val previous = getSavedLanguage(context)
-        if (previous == language) return
         saveLanguageSync(context, language)
         if (language != StudioLanguage.SYSTEM) {
-            val locale = resolveLocale(context, language)
-            Locale.setDefault(locale)
+            Locale.setDefault(resolveLocale(context, language))
         }
-        activity?.recreate()
+        if (previous != language) {
+            activity?.recreate()
+        }
     }
 }

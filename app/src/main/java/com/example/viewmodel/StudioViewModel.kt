@@ -84,7 +84,8 @@ data class EditorUiState(
     val isSavingProject: Boolean = false,
     val errorMessageRes: Int? = null,
     val toastMessageRes: Int? = null,
-    val gridOverride: Boolean? = null
+    val gridOverride: Boolean? = null,
+    val luminanceHistogram: List<Float> = emptyList()
 ) {
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
@@ -95,12 +96,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val appContext = application.applicationContext
     private val settingsRepository = SettingsRepository(appContext)
     private val projectRepository = ProjectRepository(appContext)
-    private val aiPhotoRepository = AiPhotoRepository()
+    private val aiPhotoRepository = AiPhotoRepository(appContext)
 
     val settings: StateFlow<StudioSettings> = settingsRepository.settingsFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = StudioSettings()
+        initialValue = StudioSettings(language = LocaleHelper.getSavedLanguage(appContext))
     )
 
     val savedProjects: StateFlow<List<SavedProjectSummary>> = projectRepository.allProjects.stateIn(
@@ -135,18 +136,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val base = snapshot.originalBitmap ?: return@collect
                 val edit = snapshot.editState
                 val applyCropNow = snapshot.activeTab != EditorToolTab.CROP
-                val rendered = withContext(Dispatchers.Default) {
-                    PhotoProcessor.renderPreview(
+                val (rendered, histogram) = withContext(Dispatchers.Default) {
+                    val bmp = PhotoProcessor.renderPreview(
                         context = appContext,
                         sourceBitmap = base,
                         editState = edit,
                         applyCrop = applyCropNow,
                         applyOverlays = true
                     )
+                    val hist = PhotoProcessor.computeLuminanceHistogram(bmp)
+                    bmp to hist
                 }
                 _editorState.update { current ->
                     if (current.originalBitmap === base) {
-                        current.copy(renderedBitmap = rendered)
+                        current.copy(
+                            renderedBitmap = rendered,
+                            luminanceHistogram = histogram
+                        )
                     } else {
                         current
                     }
@@ -210,10 +216,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
 
-            val thumbs = withContext(Dispatchers.Default) {
-                FilterPreset.entries.associateWith { preset ->
+            val (thumbs, histogram) = withContext(Dispatchers.Default) {
+                val t = FilterPreset.entries.associateWith { preset ->
                     PhotoProcessor.generateFilterThumbnail(loaded, preset, thumbWidth = 128)
                 }
+                val h = PhotoProcessor.computeLuminanceHistogram(loaded)
+                t to h
             }
 
             _editorState.update {
@@ -221,6 +229,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     originalBitmap = loaded,
                     renderedBitmap = loaded,
                     filterThumbnails = thumbs,
+                    luminanceHistogram = histogram,
                     isLoadingImage = false
                 )
             }
@@ -273,10 +282,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
 
-            val thumbs = withContext(Dispatchers.Default) {
-                FilterPreset.entries.associateWith { preset ->
+            val (thumbs, histogram) = withContext(Dispatchers.Default) {
+                val t = FilterPreset.entries.associateWith { preset ->
                     PhotoProcessor.generateFilterThumbnail(loaded, preset, thumbWidth = 128)
                 }
+                val h = PhotoProcessor.computeLuminanceHistogram(loaded)
+                t to h
             }
 
             _editorState.update {
@@ -284,6 +295,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     originalBitmap = loaded,
                     renderedBitmap = loaded,
                     filterThumbnails = thumbs,
+                    luminanceHistogram = histogram,
                     isLoadingImage = false
                 )
             }
@@ -691,9 +703,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 commitEditState(current.copy(adjustments = merged))
                 _aiState.value = AiUiState.Success(R.string.ai_done_badge)
             }.onFailure { error ->
-                _aiState.value = AiUiState.Error(
-                    error.localizedMessage ?: appContext.getString(R.string.error_load_image)
-                )
+                _aiState.value = AiUiState.Error(formatAiError(error))
             }
         }
     }
@@ -737,10 +747,21 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 commitEditState(next)
                 _aiState.value = AiUiState.Success(R.string.ai_done_badge)
             }.onFailure { error ->
-                _aiState.value = AiUiState.Error(
-                    error.localizedMessage ?: appContext.getString(R.string.error_load_image)
-                )
+                _aiState.value = AiUiState.Error(formatAiError(error))
             }
+        }
+    }
+
+    private fun formatAiError(error: Throwable): String {
+        val localized = LocaleHelper.wrapContext(appContext)
+        val raw = error.localizedMessage.orEmpty()
+        return when {
+            error is java.net.UnknownHostException || error is java.net.ConnectException ->
+                localized.getString(R.string.ai_error_network)
+            raw.contains("Default FirebaseApp is not initialized", ignoreCase = true) ->
+                localized.getString(R.string.ai_error_firebase_unconfigured)
+            raw.isNotBlank() -> raw
+            else -> localized.getString(R.string.error_load_image)
         }
     }
 
@@ -805,7 +826,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _exportState.value = ExportUiState.Idle
     }
 
-    fun exportPhoto(format: ExportFormat, quality: Int) {
+    fun exportPhoto(format: ExportFormat, quality: Int, maxDimension: Int = 3072) {
         val source = _editorState.value.source ?: return
         val editState = _editorState.value.editState
         _exportState.value = ExportUiState.Exporting
@@ -816,7 +837,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 source = source,
                 editState = editState,
                 format = format,
-                quality = quality
+                quality = quality,
+                maxDimension = maxDimension
             )
             if (outcome != null) {
                 settingsRepository.addRecentExport(outcome.recentItem)

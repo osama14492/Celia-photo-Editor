@@ -56,6 +56,10 @@
     <string name="sticker_free_ship">FREE SHIPPING</string>
     <string name="layer_add_watermark">Watermark</string>
     <string name="watermark_text">© Celia Studio</string>
+    <string name="layer_rotation">Angle</string>
+    <string name="layer_center">Center</string>
+    <string name="action_reset_zoom">Reset 1×</string>
+    <string name="label_histogram">Tone Curve</string>
 
     <!-- AI Studio -->
     <string name="ai_studio_title">Celia AI Studio</string>
@@ -74,6 +78,8 @@
     <string name="ai_apply_action">Apply AI Edit</string>
     <string name="ai_processing">AI Studio is processing (may take 30–60s)…</string>
     <string name="ai_done_badge">AI edit applied</string>
+    <string name="ai_error_firebase_unconfigured">Cloud AI requires Firebase configuration (google-services.json) in this build.</string>
+    <string name="ai_error_network">AI request failed. Please check your internet connection and try again.</string>
 
     <!-- Design Studio Templates -->
     <string name="design_studio_title">Design Studio</string>
@@ -132,6 +138,9 @@
     <string name="filter_rose">Rosé</string>
     <string name="filter_editorial">Editorial</string>
     <string name="filter_midnight">Midnight</string>
+    <string name="filter_emerald">Emerald</string>
+    <string name="filter_velvet">Velvet</string>
+    <string name="filter_chrome">Chrome</string>
 
     <!-- Crop & Transform -->
     <string name="crop_rotate_left">Rotate Left</string>
@@ -174,6 +183,10 @@
     <!-- Export Screen -->
     <string name="export_title">Export Photo</string>
     <string name="export_dimensions">Output Resolution</string>
+    <string name="export_scale">Output Size</string>
+    <string name="export_scale_original">Original</string>
+    <string name="export_scale_hd">2048 px</string>
+    <string name="export_scale_social">1080 px</string>
     <string name="export_format">Format</string>
     <string name="export_quality">Quality</string>
     <string name="export_save_gallery">Save to Gallery</string>
