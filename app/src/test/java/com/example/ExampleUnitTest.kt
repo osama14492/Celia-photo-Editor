@@ -2,8 +2,11 @@ package com.example
 
 import com.example.model.AdjustmentType
 import com.example.model.FilterPreset
+import com.example.model.LayerItem
+import com.example.model.LayerKind
 import com.example.model.NormalizedCropRect
 import com.example.model.PhotoEditState
+import com.example.registry.EditorToolRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,7 +21,7 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `modified filter or adjustment reports hasEdits`() {
+    fun `modified filter adjustment or layer reports hasEdits`() {
         val withFilter = PhotoEditState(filter = FilterPreset.NOIR)
         assertTrue(withFilter.hasEdits)
 
@@ -26,6 +29,11 @@ class ExampleUnitTest {
             adjustments = mapOf(AdjustmentType.WARMTH to 35f)
         )
         assertTrue(withAdjustment.hasEdits)
+
+        val withLayer = PhotoEditState(
+            layers = listOf(LayerItem(kind = LayerKind.BADGE_STICKER, text = "NEW"))
+        )
+        assertTrue(withLayer.hasEdits)
     }
 
     @Test
@@ -41,5 +49,18 @@ class ExampleUnitTest {
         assertTrue(clamped.right >= 0.15f)
         assertTrue(clamped.bottom <= 1f)
         assertTrue(clamped.bottom - clamped.top >= 0.15f - 0.001f)
+    }
+
+    @Test
+    fun `tool registry provides modular active tools and design templates`() {
+        val tools = EditorToolRegistry.activeTools()
+        assertTrue(tools.size >= 7)
+        assertTrue(EditorToolRegistry.designTemplates.isNotEmpty())
+        assertTrue(EditorToolRegistry.stickerPresets.isNotEmpty())
+
+        val firstTemplate = EditorToolRegistry.designTemplates.first()
+        val layers = firstTemplate.buildStarterLayers("Summer Drop", "NEW", "SHOP NOW")
+        assertTrue(layers.isNotEmpty())
+        assertEquals("NEW", layers.first().text)
     }
 }

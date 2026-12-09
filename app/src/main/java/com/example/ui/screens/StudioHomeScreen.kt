@@ -75,6 +75,9 @@ import coil.request.ImageRequest
 import com.example.R
 import com.example.model.PhotoSource
 import com.example.model.RecentExportItem
+import com.example.model.SavedProjectSummary
+import com.example.ui.components.DesignStudioBannerCard
+import com.example.ui.components.SavedProjectsSection
 import java.io.File
 
 private val curatedSamples = listOf(
@@ -86,15 +89,20 @@ private val curatedSamples = listOf(
 @Composable
 fun StudioHomeScreen(
     recentExports: List<RecentExportItem>,
+    savedProjects: List<SavedProjectSummary>,
     onPickPhoto: () -> Unit,
     onTakePhoto: () -> Unit,
+    onOpenDesignStudio: () -> Unit,
     onOpenSample: (PhotoSource.SampleDrawable) -> Unit,
+    onOpenProject: (SavedProjectSummary) -> Unit,
+    onDeleteProject: (SavedProjectSummary) -> Unit,
     onOpenRecent: (RecentExportItem) -> Unit,
     onDeleteRecent: (RecentExportItem) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<RecentExportItem?>(null) }
+    var pendingDeleteProject by remember { mutableStateOf<SavedProjectSummary?>(null) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -125,6 +133,7 @@ fun StudioHomeScreen(
                             onPickPhoto = onPickPhoto,
                             onTakePhoto = onTakePhoto
                         )
+                        DesignStudioBannerCard(onOpenDesignStudio = onOpenDesignStudio)
                     }
 
                     LazyColumn(
@@ -132,6 +141,13 @@ fun StudioHomeScreen(
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                         contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
+                        item {
+                            SavedProjectsSection(
+                                projects = savedProjects,
+                                onOpenProject = onOpenProject,
+                                onDeleteProject = { pendingDeleteProject = it }
+                            )
+                        }
                         item {
                             SamplesSection(onOpenSample = onOpenSample)
                         }
@@ -175,6 +191,16 @@ fun StudioHomeScreen(
                         HeroStudioCard(
                             onPickPhoto = onPickPhoto,
                             onTakePhoto = onTakePhoto
+                        )
+                    }
+                    item {
+                        DesignStudioBannerCard(onOpenDesignStudio = onOpenDesignStudio)
+                    }
+                    item {
+                        SavedProjectsSection(
+                            projects = savedProjects,
+                            onOpenProject = onOpenProject,
+                            onDeleteProject = { pendingDeleteProject = it }
                         )
                     }
                     item {
@@ -225,6 +251,36 @@ fun StudioHomeScreen(
                 TextButton(
                     onClick = { pendingDelete = null },
                     modifier = Modifier.testTag("cancel_delete_recent_button")
+                ) {
+                    Text(text = stringResource(R.string.dialog_cancel))
+                }
+            }
+        )
+    }
+
+    pendingDeleteProject?.let { project ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteProject = null },
+            title = { Text(text = stringResource(R.string.dialog_delete_project)) },
+            text = { Text(text = project.title) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteProject(project)
+                        pendingDeleteProject = null
+                    },
+                    modifier = Modifier.testTag("confirm_delete_project_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.dialog_delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingDeleteProject = null },
+                    modifier = Modifier.testTag("cancel_delete_project_button")
                 ) {
                     Text(text = stringResource(R.string.dialog_cancel))
                 }

@@ -17,6 +17,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.ai.configureAppCheck
+import com.example.model.EditorToolTab
 import com.example.model.PhotoSource
 import com.example.ui.screens.EditorScreen
 import com.example.ui.screens.ExportScreen
@@ -34,13 +36,16 @@ const val ROUTE_SETTINGS = "settings"
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
 
         setContent {
             val viewModel: StudioViewModel = viewModel()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val savedProjects by viewModel.savedProjects.collectAsStateWithLifecycle()
             val editorState by viewModel.editorState.collectAsStateWithLifecycle()
             val exportState by viewModel.exportState.collectAsStateWithLifecycle()
+            val aiState by viewModel.aiState.collectAsStateWithLifecycle()
             val navController = rememberNavController()
             val context = LocalContext.current
 
@@ -75,6 +80,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(editorState.toastMessageRes) {
+                val toastRes = editorState.toastMessageRes
+                if (toastRes != null) {
+                    Toast.makeText(context, context.getString(toastRes), Toast.LENGTH_SHORT).show()
+                    viewModel.clearToast()
+                }
+            }
+
             CeliaPhotoEditorTheme(themeMode = settings.themeMode) {
                 NavHost(
                     navController = navController,
@@ -83,6 +96,7 @@ class MainActivity : ComponentActivity() {
                     composable(ROUTE_STUDIO_HOME) {
                         StudioHomeScreen(
                             recentExports = settings.recentExports,
+                            savedProjects = savedProjects,
                             onPickPhoto = {
                                 photoPickerLauncher.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -100,11 +114,32 @@ class MainActivity : ComponentActivity() {
                                     ).show()
                                 }
                             },
+                            onOpenDesignStudio = {
+                                viewModel.openPhoto(
+                                    source = PhotoSource.SampleDrawable(
+                                        R.drawable.img_studio_hero,
+                                        R.string.sample_alpine
+                                    ),
+                                    initialTab = EditorToolTab.DESIGN
+                                )
+                                navController.navigate(ROUTE_EDITOR) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onOpenSample = { sample ->
                                 viewModel.openPhoto(sample)
                                 navController.navigate(ROUTE_EDITOR) {
                                     launchSingleTop = true
                                 }
+                            },
+                            onOpenProject = { project ->
+                                viewModel.openSavedProject(project)
+                                navController.navigate(ROUTE_EDITOR) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onDeleteProject = { project ->
+                                viewModel.deleteSavedProject(project.id)
                             },
                             onOpenRecent = { item ->
                                 val fileUri = Uri.fromFile(File(item.previewPath)).toString()
@@ -127,10 +162,12 @@ class MainActivity : ComponentActivity() {
                     composable(ROUTE_EDITOR) {
                         EditorScreen(
                             uiState = editorState,
+                            aiState = aiState,
                             defaultShowGrid = settings.showRuleOfThirdsGrid,
                             onBackConfirmed = {
                                 navController.popBackStack()
                             },
+                            onSaveProject = { viewModel.saveCurrentProject() },
                             onExportClick = {
                                 viewModel.resetExportState()
                                 navController.navigate(ROUTE_EXPORT) {
@@ -156,11 +193,21 @@ class MainActivity : ComponentActivity() {
                             onSelectAspectRatio = viewModel::selectAspectRatio,
                             onCropRectChange = viewModel::updateCropRectLive,
                             onResetCrop = viewModel::resetCrop,
-                            onAddText = viewModel::addTextOverlay,
-                            onSelectText = viewModel::selectTextOverlay,
-                            onUpdateSelectedText = viewModel::updateSelectedText,
-                            onMoveTextLive = viewModel::moveTextOverlayLive,
-                            onRemoveSelectedText = viewModel::removeSelectedText,
+                            onAddTextLayer = viewModel::addTextLayer,
+                            onAddStickerBadge = viewModel::addStickerBadge,
+                            onSelectLayer = viewModel::selectLayer,
+                            onUpdateSelectedLayer = viewModel::updateSelectedLayer,
+                            onMoveLayerLive = viewModel::moveLayerLive,
+                            onMoveLayerUp = viewModel::moveLayerUp,
+                            onMoveLayerDown = viewModel::moveLayerDown,
+                            onDuplicateLayer = viewModel::duplicateLayer,
+                            onToggleLayerVisibility = viewModel::toggleLayerVisibility,
+                            onToggleLayerLock = viewModel::toggleLayerLock,
+                            onRemoveLayer = viewModel::removeLayer,
+                            onRunAiSmartTone = viewModel::runAiSmartTone,
+                            onRunAiImageAction = viewModel::runAiImageAction,
+                            onDismissAiStatus = viewModel::clearAiState,
+                            onApplyDesignTemplate = viewModel::applyDesignTemplate,
                             onSelectFrame = viewModel::selectFrameStyle,
                             onFrameThicknessChange = viewModel::updateFrameThicknessLive,
                             onGestureEnd = viewModel::endGestureEdit

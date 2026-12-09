@@ -8,9 +8,9 @@ import com.example.engine.PhotoProcessor
 import com.example.model.AdjustmentType
 import com.example.model.FilterPreset
 import com.example.model.FrameStyle
+import com.example.model.LayerItem
 import com.example.model.NormalizedCropRect
 import com.example.model.PhotoEditState
-import com.example.model.TextOverlayItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,7 +43,7 @@ class ExampleRobolectricTest {
             cropRect = NormalizedCropRect(0f, 0f, 0.5f, 1f),
             frameStyle = FrameStyle.POLAROID,
             frameThickness = 30f,
-            textOverlays = listOf(TextOverlayItem(text = "Celia"))
+            layers = listOf(LayerItem(text = "Celia"))
         )
 
         val rendered = PhotoProcessor.renderPreview(
@@ -57,5 +57,23 @@ class ExampleRobolectricTest {
         // Rotated 90 deg -> 100x200, cropped left half -> 50x200, then Polaroid frame added
         assertTrue(rendered.width > 50)
         assertTrue(rendered.height > 200)
+    }
+
+    @Test
+    fun `edit state serializer preserves layers and adjustments`() {
+        val original = PhotoEditState(
+            filter = FilterPreset.PORTRA,
+            filterIntensity = 75f,
+            adjustments = mapOf(AdjustmentType.CONTRAST to 20f),
+            frameStyle = FrameStyle.DARKROOM_BLACK,
+            layers = listOf(LayerItem(id = "layer-1", text = "Celia", isLocked = true))
+        )
+        val json = com.example.data.EditStateSerializer.toJson(original)
+        val restored = com.example.data.EditStateSerializer.fromJson(json)
+        assertEquals(original.filter, restored.filter)
+        assertEquals(original.frameStyle, restored.frameStyle)
+        assertEquals(1, restored.layers.size)
+        assertEquals("Celia", restored.layers.first().text)
+        assertTrue(restored.layers.first().isLocked)
     }
 }

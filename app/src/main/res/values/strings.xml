@@ -29,8 +29,72 @@
     <string name="tab_filters">Filters</string>
     <string name="tab_adjust">Adjust</string>
     <string name="tab_crop">Crop</string>
+    <string name="tab_layers">Layers</string>
+    <string name="tab_ai">AI</string>
+    <string name="tab_design">Design</string>
     <string name="tab_text">Text</string>
     <string name="tab_frame">Frame</string>
+
+    <!-- Layers & Stickers -->
+    <string name="layers_empty">No layers yet. Add text or a sticker badge below.</string>
+    <string name="layer_add_badge">Add Badge</string>
+    <string name="layer_opacity">Opacity</string>
+    <string name="layer_bg_color">Badge Color</string>
+    <string name="layer_text_color">Text Color</string>
+    <string name="layer_move_up">Bring Forward</string>
+    <string name="layer_move_down">Send Backward</string>
+    <string name="layer_duplicate">Duplicate</string>
+    <string name="layer_visibility">Toggle Visibility</string>
+    <string name="layer_lock">Toggle Lock</string>
+    <string name="sticker_new">NEW</string>
+    <string name="sticker_sale">50% OFF</string>
+    <string name="sticker_best">BEST SELLER</string>
+    <string name="sticker_limited">LIMITED</string>
+    <string name="sticker_free_ship">FREE SHIPPING</string>
+
+    <!-- AI Studio -->
+    <string name="ai_studio_title">Celia AI Studio</string>
+    <string name="ai_smart_tone">AI Auto-Color</string>
+    <string name="ai_smart_tone_desc">Instant light &amp; color balance</string>
+    <string name="ai_remove_bg">Remove Background</string>
+    <string name="ai_remove_bg_desc">Clean studio white cutout</string>
+    <string name="ai_remove_object">Remove Object</string>
+    <string name="ai_remove_object_desc">Describe what to erase</string>
+    <string name="ai_enhance_quality">Enhance Quality</string>
+    <string name="ai_enhance_quality_desc">Sharpen details &amp; denoise</string>
+    <string name="ai_product_backdrop">Product Backdrop</string>
+    <string name="ai_product_backdrop_desc">Place subject on studio podium</string>
+    <string name="ai_prompt_object_hint">e.g. background person, cable, cup</string>
+    <string name="ai_prompt_scene_hint">e.g. warm marble podium with soft sunlight</string>
+    <string name="ai_apply_action">Apply AI Edit</string>
+    <string name="ai_processing">AI Studio is processing (may take 30–60s)…</string>
+    <string name="ai_done_badge">AI edit applied</string>
+
+    <!-- Design Studio Templates -->
+    <string name="design_studio_title">Design Studio</string>
+    <string name="design_studio_subtitle">Ready templates for products, ads &amp; social</string>
+    <string name="tpl_cat_product">Product</string>
+    <string name="tpl_cat_ads">Ads</string>
+    <string name="tpl_cat_story">Story</string>
+    <string name="tpl_cat_poster">Poster</string>
+    <string name="tpl_product_showcase">Product Card</string>
+    <string name="tpl_flash_sale">Flash Sale Ad</string>
+    <string name="tpl_editorial_story">Editorial Story</string>
+    <string name="tpl_minimal_poster">Minimal Poster</string>
+    <string name="tpl_luxury_launch">Luxury Launch</string>
+    <string name="tpl_seed_headline">Signature Collection</string>
+    <string name="tpl_seed_offer">NEW DROP</string>
+    <string name="tpl_seed_cta">SHOP NOW</string>
+
+    <!-- Saved Projects -->
+    <string name="section_projects">Saved Projects</string>
+    <string name="projects_empty_title">No saved drafts yet</string>
+    <string name="projects_empty_subtitle">Tap Save in the editor to resume your layers &amp; edits anytime.</string>
+    <string name="action_save_project">Save Draft</string>
+    <string name="project_saved_toast">Project saved — resume anytime from Home</string>
+    <string name="project_default_title">Celia Project</string>
+    <string name="dialog_delete_project">Delete saved project?</string>
+    <string name="dialog_save_before_exit">Save Draft</string>
 
     <!-- Adjustments -->
     <string name="adj_exposure">Exposure</string>

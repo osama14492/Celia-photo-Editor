@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,17 +34,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.outlined.AutoFixHigh
-import androidx.compose.material.icons.outlined.BorderOuter
+import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.Compare
-import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,32 +60,40 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AdjustmentType
+import com.example.model.AiActionType
 import com.example.model.CropAspectRatio
 import com.example.model.EditorToolTab
 import com.example.model.FilterPreset
 import com.example.model.FrameStyle
+import com.example.model.LayerItem
 import com.example.model.NormalizedCropRect
-import com.example.model.TextOverlayItem
+import com.example.registry.EditorToolRegistry
+import com.example.registry.RegisteredDesignTemplate
+import com.example.registry.RegisteredStickerPreset
 import com.example.ui.components.AdjustToolPanel
+import com.example.ui.components.AiStudioPanel
 import com.example.ui.components.CropToolPanel
+import com.example.ui.components.DesignTemplatesPanel
 import com.example.ui.components.EditorCanvas
 import com.example.ui.components.FiltersToolPanel
 import com.example.ui.components.FrameToolPanel
-import com.example.ui.components.TextToolPanel
+import com.example.ui.components.LayersToolPanel
+import com.example.viewmodel.AiUiState
 import com.example.viewmodel.EditorUiState
 
 @Composable
 fun EditorScreen(
     uiState: EditorUiState,
+    aiState: AiUiState,
     defaultShowGrid: Boolean,
     onBackConfirmed: () -> Unit,
+    onSaveProject: () -> Unit,
     onExportClick: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
@@ -105,11 +114,21 @@ fun EditorScreen(
     onSelectAspectRatio: (CropAspectRatio) -> Unit,
     onCropRectChange: (NormalizedCropRect) -> Unit,
     onResetCrop: () -> Unit,
-    onAddText: (String) -> Unit,
-    onSelectText: (String) -> Unit,
-    onUpdateSelectedText: ((TextOverlayItem) -> TextOverlayItem) -> Unit,
-    onMoveTextLive: (String, Float, Float) -> Unit,
-    onRemoveSelectedText: () -> Unit,
+    onAddTextLayer: (String) -> Unit,
+    onAddStickerBadge: (RegisteredStickerPreset, String) -> Unit,
+    onSelectLayer: (String) -> Unit,
+    onUpdateSelectedLayer: ((LayerItem) -> LayerItem) -> Unit,
+    onMoveLayerLive: (String, Float, Float) -> Unit,
+    onMoveLayerUp: (String) -> Unit,
+    onMoveLayerDown: (String) -> Unit,
+    onDuplicateLayer: (String) -> Unit,
+    onToggleLayerVisibility: (String) -> Unit,
+    onToggleLayerLock: (String) -> Unit,
+    onRemoveLayer: (String) -> Unit,
+    onRunAiSmartTone: () -> Unit,
+    onRunAiImageAction: (AiActionType, String) -> Unit,
+    onDismissAiStatus: () -> Unit,
+    onApplyDesignTemplate: (RegisteredDesignTemplate, String, String, String) -> Unit,
     onSelectFrame: (FrameStyle) -> Unit,
     onFrameThicknessChange: (Float) -> Unit,
     onGestureEnd: () -> Unit
@@ -118,7 +137,7 @@ fun EditorScreen(
     var showResetDialog by remember { mutableStateOf(false) }
 
     val handleBack = {
-        if (uiState.editState.hasEdits) {
+        if (uiState.editState.hasEdits && uiState.activeProjectId == null) {
             showDiscardDialog = true
         } else {
             onBackConfirmed()
@@ -133,8 +152,9 @@ fun EditorScreen(
     } else {
         uiState.renderedBitmap ?: uiState.originalBitmap
     }
-    val selectedText = uiState.editState.textOverlays.firstOrNull { it.id == uiState.selectedTextId }
+    val selectedLayer = uiState.editState.layers.firstOrNull { it.id == uiState.selectedLayerId }
     val defaultTextSeed = stringResource(R.string.text_default)
+    val isAiBusy = aiState is AiUiState.Loading
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -156,6 +176,8 @@ fun EditorScreen(
                         canUndo = uiState.canUndo,
                         canRedo = uiState.canRedo,
                         hasEdits = uiState.editState.hasEdits,
+                        isSavedDraft = uiState.activeProjectId != null,
+                        isSavingProject = uiState.isSavingProject,
                         showGrid = showGrid,
                         showGridButtonInBar = true,
                         onBack = handleBack,
@@ -164,6 +186,7 @@ fun EditorScreen(
                         onToggleGrid = onToggleGrid,
                         onResetRequest = { showResetDialog = true },
                         onCompareChange = onCompareChange,
+                        onSaveProject = onSaveProject,
                         onExportClick = onExportClick
                     )
 
@@ -171,16 +194,17 @@ fun EditorScreen(
                         EditorCanvas(
                             displayedBitmap = displayedBitmap,
                             isLoading = uiState.isLoadingImage,
+                            isAiBusy = isAiBusy,
                             activeTab = uiState.activeTab,
                             isComparingOriginal = uiState.isComparingOriginal,
                             showRuleOfThirdsGrid = showGrid,
                             cropRect = uiState.editState.cropRect,
                             aspectRatio = uiState.editState.aspectRatio,
-                            selectedTextOverlay = selectedText,
+                            selectedLayer = selectedLayer,
                             onCropRectChange = onCropRectChange,
                             onCropGestureEnd = onGestureEnd,
-                            onMoveTextLive = onMoveTextLive,
-                            onTextDragEnd = onGestureEnd,
+                            onMoveLayerLive = onMoveLayerLive,
+                            onLayerDragEnd = onGestureEnd,
                             modifier = Modifier.weight(1f)
                         )
 
@@ -202,7 +226,8 @@ fun EditorScreen(
                                 ) {
                                     EditorActivePanel(
                                         uiState = uiState,
-                                        selectedText = selectedText,
+                                        aiState = aiState,
+                                        selectedLayer = selectedLayer,
                                         defaultTextSeed = defaultTextSeed,
                                         onSelectFilter = onSelectFilter,
                                         onFilterIntensityChange = onFilterIntensityChange,
@@ -216,10 +241,20 @@ fun EditorScreen(
                                         onStraightenChange = onStraightenChange,
                                         onSelectAspectRatio = onSelectAspectRatio,
                                         onResetCrop = onResetCrop,
-                                        onAddText = onAddText,
-                                        onSelectText = onSelectText,
-                                        onUpdateSelectedText = onUpdateSelectedText,
-                                        onRemoveSelectedText = onRemoveSelectedText,
+                                        onAddTextLayer = onAddTextLayer,
+                                        onAddStickerBadge = onAddStickerBadge,
+                                        onSelectLayer = onSelectLayer,
+                                        onUpdateSelectedLayer = onUpdateSelectedLayer,
+                                        onMoveLayerUp = onMoveLayerUp,
+                                        onMoveLayerDown = onMoveLayerDown,
+                                        onDuplicateLayer = onDuplicateLayer,
+                                        onToggleLayerVisibility = onToggleLayerVisibility,
+                                        onToggleLayerLock = onToggleLayerLock,
+                                        onRemoveLayer = onRemoveLayer,
+                                        onRunAiSmartTone = onRunAiSmartTone,
+                                        onRunAiImageAction = onRunAiImageAction,
+                                        onDismissAiStatus = onDismissAiStatus,
+                                        onApplyDesignTemplate = onApplyDesignTemplate,
                                         onSelectFrame = onSelectFrame,
                                         onFrameThicknessChange = onFrameThicknessChange,
                                         onGestureEnd = onGestureEnd
@@ -240,6 +275,8 @@ fun EditorScreen(
                         canUndo = uiState.canUndo,
                         canRedo = uiState.canRedo,
                         hasEdits = uiState.editState.hasEdits,
+                        isSavedDraft = uiState.activeProjectId != null,
+                        isSavingProject = uiState.isSavingProject,
                         showGrid = showGrid,
                         showGridButtonInBar = !uiState.editState.hasEdits,
                         onBack = handleBack,
@@ -248,22 +285,24 @@ fun EditorScreen(
                         onToggleGrid = onToggleGrid,
                         onResetRequest = { showResetDialog = true },
                         onCompareChange = onCompareChange,
+                        onSaveProject = onSaveProject,
                         onExportClick = onExportClick
                     )
 
                     EditorCanvas(
                         displayedBitmap = displayedBitmap,
                         isLoading = uiState.isLoadingImage,
+                        isAiBusy = isAiBusy,
                         activeTab = uiState.activeTab,
                         isComparingOriginal = uiState.isComparingOriginal,
                         showRuleOfThirdsGrid = showGrid,
                         cropRect = uiState.editState.cropRect,
                         aspectRatio = uiState.editState.aspectRatio,
-                        selectedTextOverlay = selectedText,
+                        selectedLayer = selectedLayer,
                         onCropRectChange = onCropRectChange,
                         onCropGestureEnd = onGestureEnd,
-                        onMoveTextLive = onMoveTextLive,
-                        onTextDragEnd = onGestureEnd,
+                        onMoveLayerLive = onMoveLayerLive,
+                        onLayerDragEnd = onGestureEnd,
                         modifier = Modifier.weight(1f)
                     )
 
@@ -277,12 +316,13 @@ fun EditorScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 260.dp)
+                                    .heightIn(max = 270.dp)
                                     .verticalScroll(rememberScrollState())
                             ) {
                                 EditorActivePanel(
                                     uiState = uiState,
-                                    selectedText = selectedText,
+                                    aiState = aiState,
+                                    selectedLayer = selectedLayer,
                                     defaultTextSeed = defaultTextSeed,
                                     onSelectFilter = onSelectFilter,
                                     onFilterIntensityChange = onFilterIntensityChange,
@@ -296,10 +336,20 @@ fun EditorScreen(
                                     onStraightenChange = onStraightenChange,
                                     onSelectAspectRatio = onSelectAspectRatio,
                                     onResetCrop = onResetCrop,
-                                    onAddText = onAddText,
-                                    onSelectText = onSelectText,
-                                    onUpdateSelectedText = onUpdateSelectedText,
-                                    onRemoveSelectedText = onRemoveSelectedText,
+                                    onAddTextLayer = onAddTextLayer,
+                                    onAddStickerBadge = onAddStickerBadge,
+                                    onSelectLayer = onSelectLayer,
+                                    onUpdateSelectedLayer = onUpdateSelectedLayer,
+                                    onMoveLayerUp = onMoveLayerUp,
+                                    onMoveLayerDown = onMoveLayerDown,
+                                    onDuplicateLayer = onDuplicateLayer,
+                                    onToggleLayerVisibility = onToggleLayerVisibility,
+                                    onToggleLayerLock = onToggleLayerLock,
+                                    onRemoveLayer = onRemoveLayer,
+                                    onRunAiSmartTone = onRunAiSmartTone,
+                                    onRunAiImageAction = onRunAiImageAction,
+                                    onDismissAiStatus = onDismissAiStatus,
+                                    onApplyDesignTemplate = onApplyDesignTemplate,
                                     onSelectFrame = onSelectFrame,
                                     onFrameThicknessChange = onFrameThicknessChange,
                                     onGestureEnd = onGestureEnd
@@ -323,17 +373,32 @@ fun EditorScreen(
             title = { Text(stringResource(R.string.dialog_discard_title)) },
             text = { Text(stringResource(R.string.dialog_discard_message)) },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDiscardDialog = false
-                        onBackConfirmed()
-                    },
-                    modifier = Modifier.testTag("confirm_discard_button")
-                ) {
-                    Text(
-                        text = stringResource(R.string.dialog_discard_confirm),
-                        color = MaterialTheme.colorScheme.error
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = {
+                            showDiscardDialog = false
+                            onSaveProject()
+                            onBackConfirmed()
+                        },
+                        modifier = Modifier.testTag("save_and_exit_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dialog_save_before_exit),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            showDiscardDialog = false
+                            onBackConfirmed()
+                        },
+                        modifier = Modifier.testTag("confirm_discard_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dialog_discard_confirm),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             },
             dismissButton = {
@@ -383,6 +448,8 @@ private fun EditorTopBar(
     canUndo: Boolean,
     canRedo: Boolean,
     hasEdits: Boolean,
+    isSavedDraft: Boolean,
+    isSavingProject: Boolean,
     showGrid: Boolean,
     showGridButtonInBar: Boolean,
     onBack: () -> Unit,
@@ -391,13 +458,14 @@ private fun EditorTopBar(
     onToggleGrid: () -> Unit,
     onResetRequest: () -> Unit,
     onCompareChange: (Boolean) -> Unit,
+    onSaveProject: () -> Unit,
     onExportClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -513,7 +581,33 @@ private fun EditorTopBar(
                 }
             }
 
-            Spacer(modifier = Modifier.width(4.dp))
+            IconButton(
+                onClick = onSaveProject,
+                enabled = !isSavingProject,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("save_project_button")
+            ) {
+                if (isSavingProject) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (isSavedDraft) Icons.Outlined.BookmarkAdded else Icons.Outlined.Save,
+                        contentDescription = stringResource(R.string.action_save_project),
+                        tint = if (isSavedDraft) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onBackground
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(2.dp))
 
             Button(
                 onClick = onExportClick,
@@ -538,7 +632,8 @@ private fun EditorTopBar(
 @Composable
 private fun EditorActivePanel(
     uiState: EditorUiState,
-    selectedText: TextOverlayItem?,
+    aiState: AiUiState,
+    selectedLayer: LayerItem?,
     defaultTextSeed: String,
     onSelectFilter: (FilterPreset) -> Unit,
     onFilterIntensityChange: (Float) -> Unit,
@@ -552,10 +647,20 @@ private fun EditorActivePanel(
     onStraightenChange: (Float) -> Unit,
     onSelectAspectRatio: (CropAspectRatio) -> Unit,
     onResetCrop: () -> Unit,
-    onAddText: (String) -> Unit,
-    onSelectText: (String) -> Unit,
-    onUpdateSelectedText: ((TextOverlayItem) -> TextOverlayItem) -> Unit,
-    onRemoveSelectedText: () -> Unit,
+    onAddTextLayer: (String) -> Unit,
+    onAddStickerBadge: (RegisteredStickerPreset, String) -> Unit,
+    onSelectLayer: (String) -> Unit,
+    onUpdateSelectedLayer: ((LayerItem) -> LayerItem) -> Unit,
+    onMoveLayerUp: (String) -> Unit,
+    onMoveLayerDown: (String) -> Unit,
+    onDuplicateLayer: (String) -> Unit,
+    onToggleLayerVisibility: (String) -> Unit,
+    onToggleLayerLock: (String) -> Unit,
+    onRemoveLayer: (String) -> Unit,
+    onRunAiSmartTone: () -> Unit,
+    onRunAiImageAction: (AiActionType, String) -> Unit,
+    onDismissAiStatus: () -> Unit,
+    onApplyDesignTemplate: (RegisteredDesignTemplate, String, String, String) -> Unit,
     onSelectFrame: (FrameStyle) -> Unit,
     onFrameThicknessChange: (Float) -> Unit,
     onGestureEnd: () -> Unit
@@ -587,13 +692,29 @@ private fun EditorActivePanel(
             onSelectAspect = onSelectAspectRatio,
             onResetCrop = onResetCrop
         )
-        EditorToolTab.TEXT -> TextToolPanel(
-            overlays = uiState.editState.textOverlays,
-            selectedText = selectedText,
-            onAddText = { onAddText(defaultTextSeed) },
-            onSelectText = onSelectText,
-            onUpdateSelectedText = onUpdateSelectedText,
-            onRemoveSelectedText = onRemoveSelectedText
+        EditorToolTab.LAYERS -> LayersToolPanel(
+            layers = uiState.editState.layers,
+            selectedLayer = selectedLayer,
+            onAddTextLayer = { onAddTextLayer(defaultTextSeed) },
+            onAddStickerBadge = onAddStickerBadge,
+            onSelectLayer = onSelectLayer,
+            onUpdateSelectedLayer = onUpdateSelectedLayer,
+            onMoveLayerUp = onMoveLayerUp,
+            onMoveLayerDown = onMoveLayerDown,
+            onDuplicateLayer = onDuplicateLayer,
+            onToggleVisibility = onToggleLayerVisibility,
+            onToggleLock = onToggleLayerLock,
+            onRemoveLayer = onRemoveLayer
+        )
+        EditorToolTab.AI_STUDIO -> AiStudioPanel(
+            aiState = aiState,
+            onRunSmartTone = onRunAiSmartTone,
+            onRunAiImageAction = onRunAiImageAction,
+            onDismissAiStatus = onDismissAiStatus
+        )
+        EditorToolTab.DESIGN -> DesignTemplatesPanel(
+            activeTemplateId = uiState.activeTemplateId,
+            onApplyTemplate = onApplyDesignTemplate
         )
         EditorToolTab.FRAME -> FrameToolPanel(
             editState = uiState.editState,
@@ -609,29 +730,30 @@ private fun EditorTabBar(
     activeTab: EditorToolTab,
     onSelectTab: (EditorToolTab) -> Unit
 ) {
-    Row(
+    val activeTools = remember { EditorToolRegistry.activeTools() }
+    LazyRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .padding(vertical = 6.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        EditorToolTab.entries.forEach { tab ->
-            val selected = tab == activeTab
-            val icon = tabIcon(tab)
+        items(activeTools, key = { it.tab.id }) { tool ->
+            val selected = tool.tab == activeTab
             Column(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable { onSelectTab(tab) }
+                    .clickable { onSelectTab(tool.tab) }
                     .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .testTag("editor_tab_${tab.name.lowercase()}"),
+                    .testTag("editor_tab_${tool.tab.name.lowercase()}"),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Icon(
-                    imageVector = icon,
-                    contentDescription = stringResource(tab.labelRes),
+                    imageVector = tool.icon,
+                    contentDescription = stringResource(tool.tab.labelRes),
                     tint = if (selected) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -640,7 +762,7 @@ private fun EditorTabBar(
                     modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = stringResource(tab.labelRes),
+                    text = stringResource(tool.tab.labelRes),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (selected) {
                         MaterialTheme.colorScheme.primary
@@ -651,12 +773,4 @@ private fun EditorTabBar(
             }
         }
     }
-}
-
-private fun tabIcon(tab: EditorToolTab): ImageVector = when (tab) {
-    EditorToolTab.FILTERS -> Icons.Outlined.AutoFixHigh
-    EditorToolTab.ADJUST -> Icons.Outlined.Tune
-    EditorToolTab.CROP -> Icons.Outlined.Crop
-    EditorToolTab.TEXT -> Icons.Outlined.TextFields
-    EditorToolTab.FRAME -> Icons.Outlined.BorderOuter
 }

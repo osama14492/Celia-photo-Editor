@@ -29,12 +29,13 @@ import com.example.model.AdjustmentType
 import com.example.model.ExportFormat
 import com.example.model.FilterPreset
 import com.example.model.FrameStyle
+import com.example.model.LayerItem
+import com.example.model.LayerKind
 import com.example.model.NormalizedCropRect
 import com.example.model.PhotoEditState
 import com.example.model.PhotoSource
 import com.example.model.RecentExportItem
 import com.example.model.TextFontStyle
-import com.example.model.TextOverlayItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -58,7 +59,7 @@ data class ExportOutcome(
 
 object PhotoProcessor {
 
-    private val textPaletteArgb = intArrayOf(
+    private val paletteArgb = intArrayOf(
         0xFFFFFFFF.toInt(),
         0xFF14171F.toInt(),
         0xFFF5A64B.toInt(),
@@ -69,14 +70,14 @@ object PhotoProcessor {
         0xFFEF5350.toInt()
     )
 
-    fun textColorAt(index: Int): Int {
-        return textPaletteArgb[index.coerceIn(0, textPaletteArgb.lastIndex)]
+    fun colorAt(index: Int): Int {
+        return paletteArgb[index.coerceIn(0, paletteArgb.lastIndex)]
     }
 
     suspend fun loadOrientedBitmap(
         context: Context,
         source: PhotoSource,
-        maxDimension: Int = 1440
+        maxDimension: Int = 1080
     ): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
             when (source) {
@@ -122,6 +123,23 @@ object PhotoProcessor {
         }.getOrNull()
     }
 
+    fun loadBitmapFromFilePath(path: String, maxDimension: Int = 2048): Bitmap? {
+        val file = File(path)
+        if (!file.exists()) return null
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            BitmapFactory.decodeFile(file.absolutePath, opts)?.let {
+                scaleDownIfNeeded(it, maxDimension)
+            }
+        }.getOrNull()
+    }
+
     fun renderPreview(
         context: Context,
         sourceBitmap: Bitmap,
@@ -129,14 +147,22 @@ object PhotoProcessor {
         applyCrop: Boolean = true,
         applyOverlays: Boolean = true
     ): Bitmap {
+        val aiOverrideBitmap = editState.aiBaseOverridePath?.let { path ->
+            loadBitmapFromFilePath(path, maxDimension = max(sourceBitmap.width, sourceBitmap.height).coerceAtLeast(1080))
+        }
+        val activeBase = aiOverrideBitmap ?: sourceBitmap
+
         val transformed = applyGeometry(
-            source = sourceBitmap,
+            source = activeBase,
             quarterTurns = editState.quarterTurns,
             straightenAngle = editState.straightenAngle,
             flipH = editState.flipHorizontal,
             flipV = editState.flipVertical,
             cropRect = if (applyCrop) editState.cropRect else NormalizedCropRect()
         )
+        if (aiOverrideBitmap != null && transformed !== aiOverrideBitmap) {
+            aiOverrideBitmap.recycle()
+        }
 
         val colorAdjusted = applyColorPipeline(transformed, editState)
         if (colorAdjusted !== transformed && transformed !== sourceBitmap) {
@@ -162,8 +188,9 @@ object PhotoProcessor {
             withVignette.recycle()
         }
 
-        val finalBitmap = if (applyOverlays && editState.textOverlays.isNotEmpty()) {
-            applyTextOverlays(context, withFrame, editState.textOverlays)
+        val visibleLayers = editState.layers.filter { it.isVisible }
+        val finalBitmap = if (applyOverlays && visibleLayers.isNotEmpty()) {
+            applyLayerOverlays(context, withFrame, visibleLayers)
         } else {
             withFrame
         }
@@ -200,7 +227,13 @@ object PhotoProcessor {
         format: ExportFormat,
         quality: Int
     ): ExportOutcome? = withContext(Dispatchers.IO) {
-        val highRes = loadOrientedBitmap(context, source, maxDimension = 3072) ?: return@withContext null
+        val highRes = if (editState.aiBaseOverridePath != null) {
+            loadBitmapFromFilePath(editState.aiBaseOverridePath, maxDimension = 3072)
+                ?: loadOrientedBitmap(context, source, maxDimension = 3072)
+        } else {
+            loadOrientedBitmap(context, source, maxDimension = 3072)
+        } ?: return@withContext null
+
         val rendered = renderPreview(
             context = context,
             sourceBitmap = highRes,
@@ -223,7 +256,6 @@ object PhotoProcessor {
         }
         val effectiveQuality = if (format == ExportFormat.PNG) 100 else quality.coerceIn(60, 100)
 
-        // Save internal copy for Recent Exports and Share FileProvider
         val projectsDir = File(context.filesDir, "projects").apply { mkdirs() }
         val id = UUID.randomUUID().toString()
         val internalFile = File(projectsDir, "$id.${format.extension}")
@@ -309,7 +341,6 @@ object PhotoProcessor {
             }
             val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
             if (abs(straightenAngle) > 0.05f) {
-                // Auto-inscribe slightly so tilted corners don't show empty triangles
                 val rad = Math.toRadians(abs(straightenAngle).toDouble())
                 val factor = (1.0 / (kotlin.math.cos(rad) + kotlin.math.sin(rad) * 0.65)).toFloat()
                     .coerceIn(0.65f, 1f)
@@ -345,7 +376,6 @@ object PhotoProcessor {
     private fun applyColorPipeline(source: Bitmap, state: PhotoEditState): Bitmap {
         val combined = ColorMatrix()
 
-        // 1. Filter preset blended by intensity
         if (state.filter != FilterPreset.ORIGINAL && state.filterIntensity > 0.1f) {
             val filterMatrix = buildFilterColorMatrix(
                 state.filter,
@@ -354,7 +384,6 @@ object PhotoProcessor {
             combined.postConcat(filterMatrix)
         }
 
-        // 2. Exposure (-100..100 -> 2^(ev * 1.5))
         val exposure = state.getAdjustment(AdjustmentType.EXPOSURE) / 100f
         if (abs(exposure) > 0.005f) {
             val scale = 2.0f.pow(exposure * 1.35f)
@@ -370,7 +399,6 @@ object PhotoProcessor {
             )
         }
 
-        // 3. Contrast (-100..100)
         val contrast = state.getAdjustment(AdjustmentType.CONTRAST) / 100f
         if (abs(contrast) > 0.005f) {
             val c = if (contrast >= 0f) 1f + contrast * 0.85f else 1f + contrast * 0.55f
@@ -387,14 +415,12 @@ object PhotoProcessor {
             )
         }
 
-        // 4. Saturation (-100..100)
         val saturation = state.getAdjustment(AdjustmentType.SATURATION) / 100f
         if (abs(saturation) > 0.005f) {
             val satMatrix = ColorMatrix().apply { setSaturation((1f + saturation).coerceIn(0f, 2.2f)) }
             combined.postConcat(satMatrix)
         }
 
-        // 5. Warmth (-100..100) & Tint (-100..100)
         val warmth = state.getAdjustment(AdjustmentType.WARMTH) / 100f
         val tint = state.getAdjustment(AdjustmentType.TINT) / 100f
         if (abs(warmth) > 0.005f || abs(tint) > 0.005f) {
@@ -413,7 +439,6 @@ object PhotoProcessor {
             )
         }
 
-        // 6. Fade / Matte (0..100)
         val fade = state.getAdjustment(AdjustmentType.FADE) / 100f
         if (fade > 0.005f) {
             val lift = fade * 38f
@@ -430,7 +455,6 @@ object PhotoProcessor {
             )
         }
 
-        // 7. Sepia (0..100)
         val sepia = (state.getAdjustment(AdjustmentType.SEPIA) / 100f).coerceIn(0f, 1f)
         if (sepia > 0.005f) {
             val sepiaMatrix = blendColorMatrices(
@@ -621,16 +645,16 @@ object PhotoProcessor {
         return out
     }
 
-    private fun applyTextOverlays(
+    private fun applyLayerOverlays(
         context: Context,
         source: Bitmap,
-        overlays: List<TextOverlayItem>
+        layers: List<LayerItem>
     ): Bitmap {
         val out = source.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(out)
         val minDim = min(out.width, out.height).toFloat()
 
-        overlays.forEach { item ->
+        layers.forEach { item ->
             if (item.text.isBlank()) return@forEach
 
             val typeface = when (item.fontStyle) {
@@ -645,9 +669,9 @@ object PhotoProcessor {
                 }.getOrNull() ?: Typeface.MONOSPACE
             }
 
-            val baseColor = textColorAt(item.colorIndex)
+            val baseColor = colorAt(item.colorIndex)
             val alphaInt = (item.opacity.coerceIn(0.15f, 1f) * 255f).roundToInt()
-            val textSizePx = max(18f, minDim * 0.058f * item.fontScale.coerceIn(0.5f, 2.2f))
+            val textSizePx = max(18f, minDim * 0.056f * item.fontScale.coerceIn(0.5f, 2.2f))
 
             val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.typeface = Typeface.create(typeface, Typeface.BOLD)
@@ -658,7 +682,7 @@ object PhotoProcessor {
                     Color.green(baseColor),
                     Color.blue(baseColor)
                 )
-                if (!item.hasBackdrop) {
+                if (!item.hasBackdrop && item.kind == LayerKind.TEXT) {
                     setShadowLayer(textSizePx * 0.12f, 0f, textSizePx * 0.05f, Color.argb(150, 0, 0, 0))
                 }
             }
@@ -680,14 +704,19 @@ object PhotoProcessor {
             val drawLeft = cx - maxTextWidth / 2f
             val drawTop = cy - layout.height / 2f
 
-            if (item.hasBackdrop) {
-                val padX = textSizePx * 0.55f
-                val padY = textSizePx * 0.30f
-                val isLightText = Color.luminance(baseColor) > 0.5f
-                val pillColor = if (isLightText) {
-                    Color.argb((alphaInt * 0.72f).roundToInt(), 14, 17, 23)
+            if (item.hasBackdrop || item.kind == LayerKind.BADGE_STICKER) {
+                val padX = textSizePx * (if (item.kind == LayerKind.BADGE_STICKER) 0.72f else 0.55f)
+                val padY = textSizePx * (if (item.kind == LayerKind.BADGE_STICKER) 0.34f else 0.30f)
+                val pillColor = if (item.kind == LayerKind.BADGE_STICKER) {
+                    val bg = colorAt(item.bgColorIndex)
+                    Color.argb(alphaInt, Color.red(bg), Color.green(bg), Color.blue(bg))
                 } else {
-                    Color.argb((alphaInt * 0.84f).roundToInt(), 248, 246, 241)
+                    val isLightText = Color.luminance(baseColor) > 0.5f
+                    if (isLightText) {
+                        Color.argb((alphaInt * 0.74f).roundToInt(), 14, 17, 23)
+                    } else {
+                        Color.argb((alphaInt * 0.86f).roundToInt(), 248, 246, 241)
+                    }
                 }
                 val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pillColor }
                 val rect = RectF(
@@ -696,7 +725,8 @@ object PhotoProcessor {
                     cx + actualMaxLineWidth / 2f + padX,
                     drawTop + layout.height + padY
                 )
-                canvas.drawRoundRect(rect, textSizePx * 0.38f, textSizePx * 0.38f, bgPaint)
+                val corner = if (item.kind == LayerKind.BADGE_STICKER) rect.height() / 2f else textSizePx * 0.38f
+                canvas.drawRoundRect(rect, corner, corner, bgPaint)
             }
 
             canvas.save()

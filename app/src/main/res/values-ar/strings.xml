@@ -29,8 +29,72 @@
     <string name="tab_filters">الفلاتر</string>
     <string name="tab_adjust">الضبط</string>
     <string name="tab_crop">القص</string>
+    <string name="tab_layers">الطبقات</string>
+    <string name="tab_ai">الذكاء</string>
+    <string name="tab_design">التصميم</string>
     <string name="tab_text">النص</string>
     <string name="tab_frame">الإطار</string>
+
+    <!-- Layers & Stickers -->
+    <string name="layers_empty">لا توجد طبقات بعد. أضف نصاً أو ملصق عرض أدناه.</string>
+    <string name="layer_add_badge">إضافة شارة</string>
+    <string name="layer_opacity">الشفافية</string>
+    <string name="layer_bg_color">لون الشارة</string>
+    <string name="layer_text_color">لون النص</string>
+    <string name="layer_move_up">تقديم للأمام</string>
+    <string name="layer_move_down">إرجاع للخلف</string>
+    <string name="layer_duplicate">تكرار</string>
+    <string name="layer_visibility">إظهار / إخفاء</string>
+    <string name="layer_lock">قفل / فتح</string>
+    <string name="sticker_new">جديد</string>
+    <string name="sticker_sale">خصم 50%</string>
+    <string name="sticker_best">الأكثر مبيعاً</string>
+    <string name="sticker_limited">كمية محدودة</string>
+    <string name="sticker_free_ship">شحن مجاني</string>
+
+    <!-- AI Studio -->
+    <string name="ai_studio_title">استوديو سيليا الذكي</string>
+    <string name="ai_smart_tone">توازن ذكي للألوان</string>
+    <string name="ai_smart_tone_desc">ضبط فوري للإضاءة والتشبع</string>
+    <string name="ai_remove_bg">إزالة الخلفية</string>
+    <string name="ai_remove_bg_desc">عزل العنصر على خلفية بيضاء نقية</string>
+    <string name="ai_remove_object">إزالة عنصر</string>
+    <string name="ai_remove_object_desc">اكتب اسم العنصر المراد حذفه</string>
+    <string name="ai_enhance_quality">تحسين الجودة</string>
+    <string name="ai_enhance_quality_desc">زيادة الحدة وإزالة التشويش</string>
+    <string name="ai_product_backdrop">خلفية للمنتجات</string>
+    <string name="ai_product_backdrop_desc">وضع المنتج في مشهد استوديو</string>
+    <string name="ai_prompt_object_hint">مثال: شخص في الخلفية، سلك، كوب</string>
+    <string name="ai_prompt_scene_hint">مثال: منصة رخام دافئة بإضاءة نهار ناعمة</string>
+    <string name="ai_apply_action">تنفيذ بالذكاء الاصطناعي</string>
+    <string name="ai_processing">جارٍ المعالجة بالذكاء الاصطناعي (قد تستغرق 30–60 ثانية)…</string>
+    <string name="ai_done_badge">تم تطبيق تعديل الذكاء الاصطناعي</string>
+
+    <!-- Design Studio Templates -->
+    <string name="design_studio_title">استوديو التصميم</string>
+    <string name="design_studio_subtitle">قوالب جاهزة للمنتجات والإعلانات والمنشورات</string>
+    <string name="tpl_cat_product">منتجات</string>
+    <string name="tpl_cat_ads">إعلانات</string>
+    <string name="tpl_cat_story">ستوري</string>
+    <string name="tpl_cat_poster">بوستر</string>
+    <string name="tpl_product_showcase">عرض منتج</string>
+    <string name="tpl_flash_sale">إعلان عرض وخصم</string>
+    <string name="tpl_editorial_story">غلاف ستوري</string>
+    <string name="tpl_minimal_poster">بوستر أنيق</string>
+    <string name="tpl_luxury_launch">إطلاق فاخر</string>
+    <string name="tpl_seed_headline">تشكيلة حصرية</string>
+    <string name="tpl_seed_offer">وصل حديثاً</string>
+    <string name="tpl_seed_cta">اطلب الآن</string>
+
+    <!-- Saved Projects -->
+    <string name="section_projects">المشاريع المحفوظة</string>
+    <string name="projects_empty_title">لا توجد مسودات محفوظة بعد</string>
+    <string name="projects_empty_subtitle">اضغط حفظ في المحرر لاستكمال تعديلاتك وطبقاتك في أي وقت.</string>
+    <string name="action_save_project">حفظ المشروع</string>
+    <string name="project_saved_toast">تم حفظ المشروع لاستكماله لاحقاً</string>
+    <string name="project_default_title">مشروع سيليا</string>
+    <string name="dialog_delete_project">حذف المشروع المحفوظ؟</string>
+    <string name="dialog_save_before_exit">حفظ كمسودة</string>
 
     <!-- Adjustments -->
     <string name="adj_exposure">التعرض</string>

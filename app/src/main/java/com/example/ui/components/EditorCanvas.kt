@@ -10,11 +10,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,14 +43,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.CropAspectRatio
 import com.example.model.EditorToolTab
+import com.example.model.LayerItem
 import com.example.model.NormalizedCropRect
-import com.example.model.TextOverlayItem
-import kotlin.math.abs
 import kotlin.math.min
 
 private enum class CropHandle {
@@ -58,16 +59,17 @@ private enum class CropHandle {
 fun EditorCanvas(
     displayedBitmap: Bitmap?,
     isLoading: Boolean,
+    isAiBusy: Boolean,
     activeTab: EditorToolTab,
     isComparingOriginal: Boolean,
     showRuleOfThirdsGrid: Boolean,
     cropRect: NormalizedCropRect,
     aspectRatio: CropAspectRatio,
-    selectedTextOverlay: TextOverlayItem?,
+    selectedLayer: LayerItem?,
     onCropRectChange: (NormalizedCropRect) -> Unit,
     onCropGestureEnd: () -> Unit,
-    onMoveTextLive: (String, Float, Float) -> Unit,
-    onTextDragEnd: () -> Unit,
+    onMoveLayerLive: (String, Float, Float) -> Unit,
+    onLayerDragEnd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var zoomScale by remember { mutableFloatStateOf(1f) }
@@ -75,7 +77,7 @@ fun EditorCanvas(
 
     val activeCropRect by rememberUpdatedState(cropRect)
     val activeAspectRatio by rememberUpdatedState(aspectRatio)
-    val activeText by rememberUpdatedState(selectedTextOverlay)
+    val activeLayer by rememberUpdatedState(selectedLayer)
 
     BoxWithConstraints(
         modifier = modifier
@@ -134,18 +136,19 @@ fun EditorCanvas(
             .let { baseMod ->
                 when (activeTab) {
                     EditorToolTab.CROP -> baseMod
-                    EditorToolTab.TEXT -> {
-                        if (selectedTextOverlay != null) {
-                            baseMod.pointerInput(selectedTextOverlay.id) {
+                    EditorToolTab.LAYERS, EditorToolTab.DESIGN -> {
+                        if (selectedLayer != null && !selectedLayer.isLocked) {
+                            baseMod.pointerInput(selectedLayer.id) {
                                 detectDragGestures(
-                                    onDragEnd = { onTextDragEnd() },
-                                    onDragCancel = { onTextDragEnd() },
+                                    onDragEnd = { onLayerDragEnd() },
+                                    onDragCancel = { onLayerDragEnd() },
                                     onDrag = { change, dragAmount ->
                                         change.consume()
-                                        val current = activeText ?: return@detectDragGestures
+                                        val current = activeLayer ?: return@detectDragGestures
+                                        if (current.isLocked) return@detectDragGestures
                                         val dx = dragAmount.x / (imageDrawW * zoomScale).coerceAtLeast(1f)
                                         val dy = dragAmount.y / (imageDrawH * zoomScale).coerceAtLeast(1f)
-                                        onMoveTextLive(
+                                        onMoveLayerLive(
                                             current.id,
                                             current.xNorm + dx,
                                             current.yNorm + dy
@@ -376,6 +379,40 @@ fun EditorCanvas(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                 )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = isAiBusy,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.56f))
+                    .testTag("ai_canvas_scrim"),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    tonalElevation = 6.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = stringResource(R.string.ai_processing),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
             }
         }
     }

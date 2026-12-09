@@ -22,11 +22,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Brightness6
 import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Contrast
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.Gradient
 import androidx.compose.material.icons.outlined.HdrStrong
@@ -39,18 +37,14 @@ import androidx.compose.material.icons.outlined.Tonality
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Vignette
 import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -58,7 +52,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -72,33 +65,12 @@ import com.example.model.CropAspectRatio
 import com.example.model.FilterPreset
 import com.example.model.FrameStyle
 import com.example.model.PhotoEditState
-import com.example.model.TextFontStyle
-import com.example.model.TextOverlayItem
 import com.example.ui.theme.FrameDarkroomBlack
 import com.example.ui.theme.FrameGalleryWhite
 import com.example.ui.theme.FrameRoseTint
 import com.example.ui.theme.FrameWarmCream
-import com.example.ui.theme.TextSwatchAmber
-import com.example.ui.theme.TextSwatchCharcoal
-import com.example.ui.theme.TextSwatchCream
-import com.example.ui.theme.TextSwatchCrimson
-import com.example.ui.theme.TextSwatchRose
-import com.example.ui.theme.TextSwatchSage
-import com.example.ui.theme.TextSwatchSky
-import com.example.ui.theme.TextSwatchWhite
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-private val textSwatches = listOf(
-    TextSwatchWhite,
-    TextSwatchCharcoal,
-    TextSwatchAmber,
-    TextSwatchRose,
-    TextSwatchSage,
-    TextSwatchSky,
-    TextSwatchCream,
-    TextSwatchCrimson
-)
 
 @Composable
 fun FiltersToolPanel(
@@ -384,164 +356,6 @@ fun CropToolPanel(
     }
 }
 
-@Composable
-fun TextToolPanel(
-    overlays: List<TextOverlayItem>,
-    selectedText: TextOverlayItem?,
-    onAddText: () -> Unit,
-    onSelectText: (String) -> Unit,
-    onUpdateSelectedText: ((TextOverlayItem) -> TextOverlayItem) -> Unit,
-    onRemoveSelectedText: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(
-                onClick = onAddText,
-                modifier = Modifier
-                    .height(44.dp)
-                    .testTag("add_text_button"),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(text = stringResource(R.string.text_add), style = MaterialTheme.typography.labelLarge)
-            }
-
-            if (selectedText != null) {
-                IconButton(
-                    onClick = onRemoveSelectedText,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("delete_text_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = stringResource(R.string.text_delete),
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        }
-
-        if (overlays.size > 1) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(overlays, key = { it.id }) { item ->
-                    FilterChip(
-                        selected = item.id == selectedText?.id,
-                        onClick = { onSelectText(item.id) },
-                        label = {
-                            Text(
-                                text = item.text.ifBlank { "..." },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    )
-                }
-            }
-        }
-
-        if (selectedText != null) {
-            OutlinedTextField(
-                value = selectedText.text,
-                onValueChange = { newText ->
-                    onUpdateSelectedText { it.copy(text = newText) }
-                },
-                placeholder = { Text(stringResource(R.string.text_placeholder)) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("text_overlay_input"),
-                shape = RoundedCornerShape(12.dp)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextFontStyle.entries.forEach { style ->
-                        FilterChip(
-                            selected = selectedText.fontStyle == style,
-                            onClick = { onUpdateSelectedText { it.copy(fontStyle = style) } },
-                            label = { Text(stringResource(style.labelRes)) },
-                            modifier = Modifier.testTag("text_font_${style.name.lowercase()}")
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.text_backdrop),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Switch(
-                        checked = selectedText.hasBackdrop,
-                        onCheckedChange = { checked ->
-                            onUpdateSelectedText { it.copy(hasBackdrop = checked) }
-                        },
-                        modifier = Modifier.testTag("text_backdrop_switch")
-                    )
-                }
-            }
-
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(textSwatches.indices.toList()) { idx ->
-                    val swatch = textSwatches[idx]
-                    val isSelected = selectedText.colorIndex == idx
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(swatch)
-                            .border(
-                                width = if (isSelected) 3.dp else 1.dp,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                },
-                                shape = CircleShape
-                            )
-                            .clickable { onUpdateSelectedText { it.copy(colorIndex = idx) } }
-                            .testTag("text_color_$idx")
-                    )
-                }
-            }
-
-            LabeledSliderRow(
-                label = stringResource(R.string.text_size),
-                value = selectedText.fontScale,
-                valueRange = 0.6f..2.0f,
-                displayText = "${(selectedText.fontScale * 100).roundToInt()}%",
-                onValueChange = { scale ->
-                    onUpdateSelectedText { it.copy(fontScale = scale) }
-                },
-                onValueChangeFinished = {},
-                horizontalPadding = 0.dp,
-                testTag = "text_size_slider"
-            )
-        }
-    }
-}
 
 @Composable
 fun FrameToolPanel(

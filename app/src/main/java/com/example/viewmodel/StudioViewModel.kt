@@ -7,21 +7,28 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
+import com.example.ai.AiPhotoRepository
+import com.example.data.EditStateSerializer
+import com.example.data.ProjectRepository
 import com.example.data.SettingsRepository
 import com.example.data.StudioSettings
 import com.example.engine.ExportOutcome
 import com.example.engine.PhotoProcessor
 import com.example.model.AdjustmentType
+import com.example.model.AiActionType
 import com.example.model.CropAspectRatio
 import com.example.model.EditorToolTab
 import com.example.model.ExportFormat
 import com.example.model.FilterPreset
 import com.example.model.FrameStyle
+import com.example.model.LayerItem
+import com.example.model.LayerKind
 import com.example.model.NormalizedCropRect
 import com.example.model.PhotoEditState
 import com.example.model.PhotoSource
-import com.example.model.TextFontStyle
-import com.example.model.TextOverlayItem
+import com.example.model.SavedProjectSummary
+import com.example.registry.RegisteredDesignTemplate
+import com.example.registry.RegisteredStickerPreset
 import com.example.ui.theme.StudioThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,6 +43,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 sealed interface ExportUiState {
@@ -43,6 +53,13 @@ sealed interface ExportUiState {
     data object Exporting : ExportUiState
     data class Success(val outcome: ExportOutcome) : ExportUiState
     data object Error : ExportUiState
+}
+
+sealed interface AiUiState {
+    data object Idle : AiUiState
+    data class Loading(val labelRes: Int) : AiUiState
+    data class Success(val messageRes: Int) : AiUiState
+    data class Error(val message: String) : AiUiState
 }
 
 data class EditorUiState(
@@ -55,10 +72,14 @@ data class EditorUiState(
     val redoStack: List<PhotoEditState> = emptyList(),
     val activeTab: EditorToolTab = EditorToolTab.FILTERS,
     val selectedAdjustment: AdjustmentType = AdjustmentType.EXPOSURE,
-    val selectedTextId: String? = null,
+    val selectedLayerId: String? = null,
+    val activeProjectId: String? = null,
+    val activeTemplateId: String? = null,
     val isComparingOriginal: Boolean = false,
     val isLoadingImage: Boolean = false,
+    val isSavingProject: Boolean = false,
     val errorMessageRes: Int? = null,
+    val toastMessageRes: Int? = null,
     val gridOverride: Boolean? = null
 ) {
     val canUndo: Boolean get() = undoStack.isNotEmpty()
@@ -69,11 +90,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private val appContext = application.applicationContext
     private val settingsRepository = SettingsRepository(appContext)
+    private val projectRepository = ProjectRepository(appContext)
+    private val aiPhotoRepository = AiPhotoRepository()
 
     val settings: StateFlow<StudioSettings> = settingsRepository.settingsFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = StudioSettings()
+    )
+
+    val savedProjects: StateFlow<List<SavedProjectSummary>> = projectRepository.allProjects.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
     )
 
     private val _editorState = MutableStateFlow(EditorUiState())
@@ -82,12 +111,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _exportState = MutableStateFlow<ExportUiState>(ExportUiState.Idle)
     val exportState: StateFlow<ExportUiState> = _exportState.asStateFlow()
 
+    private val _aiState = MutableStateFlow<AiUiState>(AiUiState.Idle)
+    val aiState: StateFlow<AiUiState> = _aiState.asStateFlow()
+
     private val renderTriggers = MutableSharedFlow<Unit>(
         replay = 0,
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
     private var loadJob: Job? = null
+    private var aiJob: Job? = null
     private var pendingUndoBaseline: PhotoEditState? = null
     private var lastCameraUri: Uri? = null
 
@@ -132,10 +165,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun getLastCameraUri(): Uri? = lastCameraUri
 
-    fun openPhoto(source: PhotoSource) {
+    fun openPhoto(source: PhotoSource, initialTab: EditorToolTab = EditorToolTab.FILTERS) {
         loadJob?.cancel()
+        aiJob?.cancel()
         pendingUndoBaseline = null
         _exportState.value = ExportUiState.Idle
+        _aiState.value = AiUiState.Idle
 
         _editorState.update {
             it.copy(
@@ -144,12 +179,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 renderedBitmap = null,
                 isLoadingImage = true,
                 errorMessageRes = null,
+                toastMessageRes = null,
                 editState = PhotoEditState(),
                 undoStack = emptyList(),
                 redoStack = emptyList(),
-                activeTab = EditorToolTab.FILTERS,
+                activeTab = initialTab,
                 selectedAdjustment = AdjustmentType.EXPOSURE,
-                selectedTextId = null,
+                selectedLayerId = null,
+                activeProjectId = null,
+                activeTemplateId = null,
                 isComparingOriginal = false
             )
         }
@@ -183,8 +221,126 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun openSavedProject(project: SavedProjectSummary) {
+        loadJob?.cancel()
+        aiJob?.cancel()
+        pendingUndoBaseline = null
+        _exportState.value = ExportUiState.Idle
+        _aiState.value = AiUiState.Idle
+
+        val restoredEdit = EditStateSerializer.fromJson(project.editStateJson)
+        val source = PhotoSource.ContentUri(Uri.fromFile(File(project.workingImagePath)).toString())
+
+        _editorState.update {
+            it.copy(
+                source = source,
+                originalBitmap = null,
+                renderedBitmap = null,
+                isLoadingImage = true,
+                errorMessageRes = null,
+                toastMessageRes = null,
+                editState = restoredEdit,
+                undoStack = emptyList(),
+                redoStack = emptyList(),
+                activeTab = if (restoredEdit.layers.isNotEmpty()) EditorToolTab.LAYERS else EditorToolTab.FILTERS,
+                selectedAdjustment = AdjustmentType.EXPOSURE,
+                selectedLayerId = restoredEdit.layers.lastOrNull()?.id,
+                activeProjectId = project.id,
+                activeTemplateId = project.activeTemplateId,
+                isComparingOriginal = false
+            )
+        }
+
+        loadJob = viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                PhotoProcessor.loadBitmapFromFilePath(project.workingImagePath, maxDimension = 1080)
+            }
+            if (loaded == null) {
+                _editorState.update {
+                    it.copy(
+                        isLoadingImage = false,
+                        errorMessageRes = R.string.error_load_image
+                    )
+                }
+                return@launch
+            }
+
+            val thumbs = withContext(Dispatchers.Default) {
+                FilterPreset.entries.associateWith { preset ->
+                    PhotoProcessor.generateFilterThumbnail(loaded, preset, thumbWidth = 128)
+                }
+            }
+
+            _editorState.update {
+                it.copy(
+                    originalBitmap = loaded,
+                    renderedBitmap = loaded,
+                    filterThumbnails = thumbs,
+                    isLoadingImage = false
+                )
+            }
+            scheduleRender()
+        }
+    }
+
+    fun saveCurrentProject(customTitle: String? = null) {
+        val snapshot = _editorState.value
+        val base = snapshot.originalBitmap ?: return
+        val preview = snapshot.renderedBitmap ?: base
+        if (snapshot.isSavingProject) return
+
+        _editorState.update { it.copy(isSavingProject = true) }
+        viewModelScope.launch {
+            runCatching {
+                val timeLabel = SimpleDateFormat("MMM dd HH:mm", Locale.getDefault()).format(Date())
+                val resolvedTitle = customTitle?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: "${appContext.getString(R.string.project_default_title)} • $timeLabel"
+
+                val saved = projectRepository.saveProject(
+                    existingProjectId = snapshot.activeProjectId,
+                    title = resolvedTitle,
+                    baseBitmap = base,
+                    previewBitmap = preview,
+                    editState = snapshot.editState,
+                    activeTemplateId = snapshot.activeTemplateId
+                )
+                _editorState.update {
+                    it.copy(
+                        activeProjectId = saved.id,
+                        isSavingProject = false,
+                        toastMessageRes = R.string.project_saved_toast
+                    )
+                }
+            }.onFailure {
+                _editorState.update {
+                    it.copy(
+                        isSavingProject = false,
+                        errorMessageRes = R.string.error_load_image
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteSavedProject(projectId: String) {
+        viewModelScope.launch {
+            projectRepository.deleteProject(projectId)
+            _editorState.update { current ->
+                if (current.activeProjectId == projectId) current.copy(activeProjectId = null) else current
+            }
+        }
+    }
+
     fun clearError() {
         _editorState.update { it.copy(errorMessageRes = null) }
+    }
+
+    fun clearToast() {
+        _editorState.update { it.copy(toastMessageRes = null) }
+    }
+
+    fun clearAiState() {
+        _aiState.value = AiUiState.Idle
     }
 
     fun selectTab(tab: EditorToolTab) {
@@ -293,16 +449,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun selectAspectRatio(aspectRatio: CropAspectRatio) {
         val current = _editorState.value.editState
         val baseBitmap = _editorState.value.originalBitmap
-        val newRect = if (aspectRatio == CropAspectRatio.FREE || aspectRatio == CropAspectRatio.ORIGINAL) {
-            NormalizedCropRect()
-        } else {
-            val targetRatio = aspectRatio.ratio ?: 1f
-            val imgW = baseBitmap?.width?.toFloat() ?: 1f
-            val imgH = baseBitmap?.height?.toFloat() ?: 1f
-            val swapped = current.quarterTurns % 2 == 1
-            val currentAspect = if (swapped) imgH / imgW else imgW / imgH
-            computeCenteredAspectCrop(currentAspect, targetRatio)
-        }
+        val newRect = computeAspectCropRect(current, baseBitmap, aspectRatio)
         commitEditState(current.copy(aspectRatio = aspectRatio, cropRect = newRect))
     }
 
@@ -326,35 +473,54 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    fun addTextOverlay(defaultText: String) {
+    // --- Layers (Text & Sticker Badges) ---
+
+    fun addTextLayer(defaultText: String) {
         val current = _editorState.value.editState
-        val newItem = TextOverlayItem(
+        val newItem = LayerItem(
             id = UUID.randomUUID().toString(),
+            kind = LayerKind.TEXT,
             text = defaultText
         )
-        val next = current.copy(textOverlays = current.textOverlays + newItem)
-        commitEditState(next)
-        _editorState.update { it.copy(selectedTextId = newItem.id) }
+        commitEditState(current.copy(layers = current.layers + newItem))
+        _editorState.update { it.copy(selectedLayerId = newItem.id) }
     }
 
-    fun selectTextOverlay(id: String?) {
-        _editorState.update { it.copy(selectedTextId = id) }
-    }
-
-    fun updateSelectedText(transform: (TextOverlayItem) -> TextOverlayItem) {
-        val selectedId = _editorState.value.selectedTextId ?: return
+    fun addStickerBadge(preset: RegisteredStickerPreset, labelText: String) {
         val current = _editorState.value.editState
-        val updated = current.textOverlays.map { item ->
+        val newItem = LayerItem(
+            id = UUID.randomUUID().toString(),
+            kind = LayerKind.BADGE_STICKER,
+            text = labelText,
+            xNorm = 0.5f,
+            yNorm = 0.22f,
+            fontScale = 0.88f,
+            colorIndex = preset.colorIndex,
+            bgColorIndex = preset.bgColorIndex,
+            hasBackdrop = true
+        )
+        commitEditState(current.copy(layers = current.layers + newItem))
+        _editorState.update { it.copy(selectedLayerId = newItem.id) }
+    }
+
+    fun selectLayer(id: String?) {
+        _editorState.update { it.copy(selectedLayerId = id) }
+    }
+
+    fun updateSelectedLayer(transform: (LayerItem) -> LayerItem) {
+        val selectedId = _editorState.value.selectedLayerId ?: return
+        val current = _editorState.value.editState
+        val updated = current.layers.map { item ->
             if (item.id == selectedId) transform(item) else item
         }
-        commitEditState(current.copy(textOverlays = updated))
+        commitEditState(current.copy(layers = updated))
     }
 
-    fun moveTextOverlayLive(id: String, xNorm: Float, yNorm: Float) {
+    fun moveLayerLive(id: String, xNorm: Float, yNorm: Float) {
         beginGestureEdit()
         val current = _editorState.value.editState
-        val updated = current.textOverlays.map { item ->
-            if (item.id == id) {
+        val updated = current.layers.map { item ->
+            if (item.id == id && !item.isLocked) {
                 item.copy(
                     xNorm = xNorm.coerceIn(0.08f, 0.92f),
                     yNorm = yNorm.coerceIn(0.08f, 0.92f)
@@ -363,16 +529,174 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 item
             }
         }
-        updateEditStateLive(current.copy(textOverlays = updated))
+        updateEditStateLive(current.copy(layers = updated))
     }
 
-    fun removeSelectedText() {
-        val selectedId = _editorState.value.selectedTextId ?: return
+    fun moveLayerUp(id: String) {
         val current = _editorState.value.editState
-        val remaining = current.textOverlays.filterNot { it.id == selectedId }
-        commitEditState(current.copy(textOverlays = remaining))
-        _editorState.update { it.copy(selectedTextId = remaining.lastOrNull()?.id) }
+        val list = current.layers.toMutableList()
+        val idx = list.indexOfFirst { it.id == id }
+        if (idx < 0 || idx >= list.lastIndex) return
+        val moved = list.removeAt(idx)
+        list.add(idx + 1, moved)
+        commitEditState(current.copy(layers = list))
     }
+
+    fun moveLayerDown(id: String) {
+        val current = _editorState.value.editState
+        val list = current.layers.toMutableList()
+        val idx = list.indexOfFirst { it.id == id }
+        if (idx <= 0) return
+        val moved = list.removeAt(idx)
+        list.add(idx - 1, moved)
+        commitEditState(current.copy(layers = list))
+    }
+
+    fun duplicateLayer(id: String) {
+        val current = _editorState.value.editState
+        val original = current.layers.firstOrNull { it.id == id } ?: return
+        val copyItem = original.copy(
+            id = UUID.randomUUID().toString(),
+            xNorm = (original.xNorm + 0.05f).coerceIn(0.08f, 0.92f),
+            yNorm = (original.yNorm + 0.05f).coerceIn(0.08f, 0.92f),
+            isLocked = false
+        )
+        commitEditState(current.copy(layers = current.layers + copyItem))
+        _editorState.update { it.copy(selectedLayerId = copyItem.id) }
+    }
+
+    fun toggleLayerVisibility(id: String) {
+        val current = _editorState.value.editState
+        val updated = current.layers.map { item ->
+            if (item.id == id) item.copy(isVisible = !item.isVisible) else item
+        }
+        commitEditState(current.copy(layers = updated))
+    }
+
+    fun toggleLayerLock(id: String) {
+        val current = _editorState.value.editState
+        val updated = current.layers.map { item ->
+            if (item.id == id) item.copy(isLocked = !item.isLocked) else item
+        }
+        commitEditState(current.copy(layers = updated))
+    }
+
+    fun removeLayer(id: String) {
+        val current = _editorState.value.editState
+        val remaining = current.layers.filterNot { it.id == id }
+        commitEditState(current.copy(layers = remaining))
+        _editorState.update { state ->
+            val nextSelected = if (state.selectedLayerId == id) remaining.lastOrNull()?.id else state.selectedLayerId
+            state.copy(selectedLayerId = nextSelected)
+        }
+    }
+
+    // --- Design Studio Templates ---
+
+    fun applyDesignTemplate(
+        template: RegisteredDesignTemplate,
+        headline: String,
+        offerTag: String,
+        ctaText: String
+    ) {
+        val current = _editorState.value.editState
+        val baseBitmap = _editorState.value.originalBitmap
+        val ratioRect = computeAspectCropRect(current, baseBitmap, template.id.aspectRatio)
+        val starterLayers = template.buildStarterLayers(headline, offerTag, ctaText)
+        val next = current.copy(
+            aspectRatio = template.id.aspectRatio,
+            cropRect = ratioRect,
+            frameStyle = template.id.frameStyle,
+            filter = template.id.filterPreset,
+            filterIntensity = 82f,
+            layers = starterLayers
+        )
+        commitEditState(next)
+        _editorState.update {
+            it.copy(
+                activeTemplateId = template.id.name,
+                selectedLayerId = starterLayers.firstOrNull()?.id
+            )
+        }
+    }
+
+    // --- AI Studio (Firebase AI Logic) ---
+
+    fun runAiSmartTone() {
+        val base = _editorState.value.originalBitmap ?: return
+        aiJob?.cancel()
+        _aiState.value = AiUiState.Loading(R.string.ai_smart_tone)
+        aiJob = viewModelScope.launch {
+            runCatching {
+                val inputBitmap = withContext(Dispatchers.Default) {
+                    val currentState = _editorState.value.editState
+                    currentState.aiBaseOverridePath?.let { path ->
+                        PhotoProcessor.loadBitmapFromFilePath(path, maxDimension = 1024)
+                    } ?: base
+                }
+                aiPhotoRepository.suggestSmartTone(inputBitmap)
+            }.onSuccess { suggested ->
+                val current = _editorState.value.editState
+                val merged = current.adjustments.toMutableMap().apply {
+                    putAll(suggested)
+                }
+                commitEditState(current.copy(adjustments = merged))
+                _aiState.value = AiUiState.Success(R.string.ai_done_badge)
+            }.onFailure { error ->
+                _aiState.value = AiUiState.Error(
+                    error.localizedMessage ?: appContext.getString(R.string.error_load_image)
+                )
+            }
+        }
+    }
+
+    fun runAiImageAction(action: AiActionType, customPrompt: String) {
+        val base = _editorState.value.originalBitmap ?: return
+        aiJob?.cancel()
+        _aiState.value = AiUiState.Loading(action.labelRes)
+
+        val currentEdit = _editorState.value.editState
+        val projectSeed = _editorState.value.activeProjectId ?: UUID.randomUUID().toString()
+
+        aiJob = viewModelScope.launch {
+            runCatching {
+                val inputForAi = withContext(Dispatchers.Default) {
+                    PhotoProcessor.renderPreview(
+                        context = appContext,
+                        sourceBitmap = base,
+                        editState = currentEdit,
+                        applyCrop = true,
+                        applyOverlays = false
+                    )
+                }
+                val resultBitmap = aiPhotoRepository.applyAiImageEdit(
+                    inputBitmap = inputForAi,
+                    action = action,
+                    customPrompt = customPrompt
+                )
+                val savedPath = projectRepository.saveAiBitmapVersion(projectSeed, resultBitmap)
+                if (inputForAi !== base) inputForAi.recycle()
+                savedPath
+            }.onSuccess { savedPath ->
+                val next = _editorState.value.editState.copy(
+                    aiBaseOverridePath = savedPath,
+                    quarterTurns = 0,
+                    straightenAngle = 0f,
+                    flipHorizontal = false,
+                    flipVertical = false,
+                    cropRect = NormalizedCropRect()
+                )
+                commitEditState(next)
+                _aiState.value = AiUiState.Success(R.string.ai_done_badge)
+            }.onFailure { error ->
+                _aiState.value = AiUiState.Error(
+                    error.localizedMessage ?: appContext.getString(R.string.error_load_image)
+                )
+            }
+        }
+    }
+
+    // --- Frames & Undo/Redo ---
 
     fun selectFrameStyle(style: FrameStyle) {
         val current = _editorState.value.editState
@@ -393,7 +717,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 editState = previous,
                 undoStack = it.undoStack.dropLast(1),
-                redoStack = (it.redoStack + state.editState).takeLast(30)
+                redoStack = (it.redoStack + state.editState).takeLast(30),
+                selectedLayerId = if (previous.layers.any { l -> l.id == it.selectedLayerId }) {
+                    it.selectedLayerId
+                } else {
+                    previous.layers.lastOrNull()?.id
+                }
             )
         }
         scheduleRender()
@@ -406,7 +735,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 editState = next,
                 undoStack = (it.undoStack + state.editState).takeLast(30),
-                redoStack = it.redoStack.dropLast(1)
+                redoStack = it.redoStack.dropLast(1),
+                selectedLayerId = if (next.layers.any { l -> l.id == it.selectedLayerId }) {
+                    it.selectedLayerId
+                } else {
+                    next.layers.lastOrNull()?.id
+                }
             )
         }
         scheduleRender()
@@ -416,7 +750,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val current = _editorState.value.editState
         if (!current.hasEdits) return
         commitEditState(PhotoEditState())
-        _editorState.update { it.copy(selectedTextId = null) }
+        _editorState.update { it.copy(selectedLayerId = null, activeTemplateId = null) }
     }
 
     fun resetExportState() {
@@ -507,6 +841,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun scheduleRender() {
         renderTriggers.tryEmit(Unit)
+    }
+
+    private fun computeAspectCropRect(
+        state: PhotoEditState,
+        baseBitmap: Bitmap?,
+        aspectRatio: CropAspectRatio
+    ): NormalizedCropRect {
+        return if (aspectRatio == CropAspectRatio.FREE || aspectRatio == CropAspectRatio.ORIGINAL) {
+            NormalizedCropRect()
+        } else {
+            val targetRatio = aspectRatio.ratio ?: 1f
+            val imgW = baseBitmap?.width?.toFloat() ?: 1f
+            val imgH = baseBitmap?.height?.toFloat() ?: 1f
+            val swapped = state.quarterTurns % 2 == 1
+            val currentAspect = if (swapped) imgH / imgW else imgW / imgH
+            computeCenteredAspectCrop(currentAspect, targetRatio)
+        }
     }
 
     private fun computeCenteredAspectCrop(currentAspect: Float, targetAspect: Float): NormalizedCropRect {

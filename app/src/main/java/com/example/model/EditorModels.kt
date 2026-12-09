@@ -13,12 +13,14 @@ sealed interface PhotoSource {
     ) : PhotoSource
 }
 
-enum class EditorToolTab(@StringRes val labelRes: Int) {
-    FILTERS(R.string.tab_filters),
-    ADJUST(R.string.tab_adjust),
-    CROP(R.string.tab_crop),
-    TEXT(R.string.tab_text),
-    FRAME(R.string.tab_frame)
+enum class EditorToolTab(val id: String, @StringRes val labelRes: Int) {
+    FILTERS("filters", R.string.tab_filters),
+    ADJUST("adjust", R.string.tab_adjust),
+    CROP("crop", R.string.tab_crop),
+    LAYERS("layers", R.string.tab_layers),
+    AI_STUDIO("ai_studio", R.string.tab_ai),
+    DESIGN("design", R.string.tab_design),
+    FRAME("frame", R.string.tab_frame)
 }
 
 enum class AdjustmentType(
@@ -95,16 +97,25 @@ enum class TextFontStyle(@StringRes val labelRes: Int) {
     MONO(R.string.font_mono)
 }
 
-data class TextOverlayItem(
+enum class LayerKind {
+    TEXT,
+    BADGE_STICKER
+}
+
+data class LayerItem(
     val id: String = UUID.randomUUID().toString(),
+    val kind: LayerKind = LayerKind.TEXT,
     val text: String,
     val xNorm: Float = 0.5f,
     val yNorm: Float = 0.5f,
     val fontScale: Float = 1.0f,
     val colorIndex: Int = 0,
+    val bgColorIndex: Int = 2,
     val fontStyle: TextFontStyle = TextFontStyle.SERIF,
     val hasBackdrop: Boolean = true,
-    val opacity: Float = 1.0f
+    val opacity: Float = 1.0f,
+    val isVisible: Boolean = true,
+    val isLocked: Boolean = false
 )
 
 enum class FrameStyle(@StringRes val labelRes: Int) {
@@ -122,6 +133,57 @@ enum class ExportFormat(val label: String, val extension: String, val mimeType: 
     WEBP("WEBP", "webp", "image/webp")
 }
 
+enum class AiActionType(@StringRes val labelRes: Int, @StringRes val descRes: Int) {
+    REMOVE_BACKGROUND(R.string.ai_remove_bg, R.string.ai_remove_bg_desc),
+    REMOVE_OBJECT(R.string.ai_remove_object, R.string.ai_remove_object_desc),
+    ENHANCE_QUALITY(R.string.ai_enhance_quality, R.string.ai_enhance_quality_desc),
+    PRODUCT_BACKDROP(R.string.ai_product_backdrop, R.string.ai_product_backdrop_desc)
+}
+
+enum class DesignTemplateId(
+    @StringRes val titleRes: Int,
+    @StringRes val categoryRes: Int,
+    val aspectRatio: CropAspectRatio,
+    val frameStyle: FrameStyle,
+    val filterPreset: FilterPreset
+) {
+    PRODUCT_SHOWCASE(
+        titleRes = R.string.tpl_product_showcase,
+        categoryRes = R.string.tpl_cat_product,
+        aspectRatio = CropAspectRatio.SQUARE,
+        frameStyle = FrameStyle.GALLERY_WHITE,
+        filterPreset = FilterPreset.EDITORIAL
+    ),
+    FLASH_SALE(
+        titleRes = R.string.tpl_flash_sale,
+        categoryRes = R.string.tpl_cat_ads,
+        aspectRatio = CropAspectRatio.PORTRAIT_4_5,
+        frameStyle = FrameStyle.DARKROOM_BLACK,
+        filterPreset = FilterPreset.TEAL_AMBER
+    ),
+    EDITORIAL_STORY(
+        titleRes = R.string.tpl_editorial_story,
+        categoryRes = R.string.tpl_cat_story,
+        aspectRatio = CropAspectRatio.STORY_9_16,
+        frameStyle = FrameStyle.WARM_CREAM,
+        filterPreset = FilterPreset.CELIA_WARM
+    ),
+    MINIMAL_POSTER(
+        titleRes = R.string.tpl_minimal_poster,
+        categoryRes = R.string.tpl_cat_poster,
+        aspectRatio = CropAspectRatio.THREE_FOUR,
+        frameStyle = FrameStyle.POLAROID,
+        filterPreset = FilterPreset.PORTRA
+    ),
+    LUXURY_LAUNCH(
+        titleRes = R.string.tpl_luxury_launch,
+        categoryRes = R.string.tpl_cat_ads,
+        aspectRatio = CropAspectRatio.SQUARE,
+        frameStyle = FrameStyle.DARKROOM_BLACK,
+        filterPreset = FilterPreset.GOLDEN_HOUR
+    )
+}
+
 data class PhotoEditState(
     val filter: FilterPreset = FilterPreset.ORIGINAL,
     val filterIntensity: Float = 100f,
@@ -132,9 +194,10 @@ data class PhotoEditState(
     val flipVertical: Boolean = false,
     val aspectRatio: CropAspectRatio = CropAspectRatio.FREE,
     val cropRect: NormalizedCropRect = NormalizedCropRect(),
-    val textOverlays: List<TextOverlayItem> = emptyList(),
+    val layers: List<LayerItem> = emptyList(),
     val frameStyle: FrameStyle = FrameStyle.NONE,
-    val frameThickness: Float = 28f
+    val frameThickness: Float = 28f,
+    val aiBaseOverridePath: String? = null
 ) {
     fun getAdjustment(type: AdjustmentType): Float = adjustments[type] ?: type.defaultValue
 
@@ -146,8 +209,9 @@ data class PhotoEditState(
             flipHorizontal ||
             flipVertical ||
             !cropRect.isDefault ||
-            textOverlays.isNotEmpty() ||
-            frameStyle != FrameStyle.NONE
+            layers.isNotEmpty() ||
+            frameStyle != FrameStyle.NONE ||
+            aiBaseOverridePath != null
 }
 
 data class RecentExportItem(
@@ -158,4 +222,14 @@ data class RecentExportItem(
     val width: Int,
     val height: Int,
     val timestampMs: Long
+)
+
+data class SavedProjectSummary(
+    val id: String,
+    val title: String,
+    val workingImagePath: String,
+    val thumbnailPath: String,
+    val editStateJson: String,
+    val activeTemplateId: String?,
+    val updatedAtMs: Long
 )
