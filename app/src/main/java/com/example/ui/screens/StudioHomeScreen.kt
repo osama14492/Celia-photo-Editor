@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
@@ -65,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -78,6 +80,7 @@ import com.example.model.RecentExportItem
 import com.example.model.SavedProjectSummary
 import com.example.ui.components.DesignStudioBannerCard
 import com.example.ui.components.SavedProjectsSection
+import com.example.util.StudioLanguage
 import java.io.File
 
 private val curatedSamples = listOf(
@@ -90,6 +93,8 @@ private val curatedSamples = listOf(
 fun StudioHomeScreen(
     recentExports: List<RecentExportItem>,
     savedProjects: List<SavedProjectSummary>,
+    currentLanguage: StudioLanguage,
+    onSwitchLanguage: (StudioLanguage) -> Unit,
     onPickPhoto: () -> Unit,
     onTakePhoto: () -> Unit,
     onOpenDesignStudio: () -> Unit,
@@ -128,7 +133,11 @@ fun StudioHomeScreen(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        StudioTopHeader(onOpenSettings = onOpenSettings)
+                        StudioTopHeader(
+                            currentLanguage = currentLanguage,
+                            onSwitchLanguage = onSwitchLanguage,
+                            onOpenSettings = onOpenSettings
+                        )
                         HeroStudioCard(
                             onPickPhoto = onPickPhoto,
                             onTakePhoto = onTakePhoto
@@ -185,7 +194,11 @@ fun StudioHomeScreen(
                     verticalArrangement = Arrangement.spacedBy(22.dp)
                 ) {
                     item {
-                        StudioTopHeader(onOpenSettings = onOpenSettings)
+                        StudioTopHeader(
+                            currentLanguage = currentLanguage,
+                            onSwitchLanguage = onSwitchLanguage,
+                            onOpenSettings = onOpenSettings
+                        )
                     }
                     item {
                         HeroStudioCard(
@@ -290,13 +303,32 @@ fun StudioHomeScreen(
 }
 
 @Composable
-private fun StudioTopHeader(onOpenSettings: () -> Unit) {
+private fun StudioTopHeader(
+    currentLanguage: StudioLanguage,
+    onSwitchLanguage: (StudioLanguage) -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val configuration = LocalConfiguration.current
+    val activeLocaleLang = if (!configuration.locales.isEmpty) {
+        configuration.locales[0].language
+    } else {
+        "en"
+    }
+    val isCurrentlyArabic = when (currentLanguage) {
+        StudioLanguage.ARABIC -> true
+        StudioLanguage.ENGLISH -> false
+        StudioLanguage.SYSTEM -> activeLocaleLang.startsWith("ar", ignoreCase = true)
+    }
+    val targetLanguage = if (isCurrentlyArabic) StudioLanguage.ENGLISH else StudioLanguage.ARABIC
+    val toggleLabel = if (isCurrentlyArabic) "EN" else "العربية"
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -318,29 +350,68 @@ private fun StudioTopHeader(onOpenSettings: () -> Unit) {
                 Text(
                     text = stringResource(R.string.studio_brand),
                     style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = stringResource(R.string.studio_subtitle),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        IconButton(
-            onClick = onOpenSettings,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("settings_button")
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Settings,
-                contentDescription = stringResource(R.string.cd_settings),
-                tint = MaterialTheme.colorScheme.onSurface
-            )
+            Surface(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .clickable { onSwitchLanguage(targetLanguage) }
+                    .testTag("language_toggle_button"),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Language,
+                        contentDescription = stringResource(R.string.cd_switch_language),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = toggleLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("settings_button")
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.cd_settings),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

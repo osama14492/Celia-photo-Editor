@@ -7,6 +7,7 @@ import com.example.model.LayerKind
 import com.example.model.NormalizedCropRect
 import com.example.model.PhotoEditState
 import com.example.registry.EditorToolRegistry
+import com.example.util.StudioLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -62,5 +63,14 @@ class ExampleUnitTest {
         val layers = firstTemplate.buildStarterLayers("Summer Drop", "NEW", "SHOP NOW")
         assertTrue(layers.isNotEmpty())
         assertEquals("NEW", layers.first().text)
+    }
+
+    @Test
+    fun `grain adjustment triggers hasEdits and language options include Arabic and English`() {
+        val withGrain = PhotoEditState(adjustments = mapOf(AdjustmentType.GRAIN to 40f))
+        assertTrue(withGrain.hasEdits)
+        assertEquals("ar", StudioLanguage.ARABIC.tag)
+        assertEquals("en", StudioLanguage.ENGLISH.tag)
+        assertEquals(null, StudioLanguage.SYSTEM.tag)
     }
 }

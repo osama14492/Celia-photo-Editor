@@ -30,6 +30,8 @@ import com.example.model.SavedProjectSummary
 import com.example.registry.RegisteredDesignTemplate
 import com.example.registry.RegisteredStickerPreset
 import com.example.ui.theme.StudioThemeMode
+import com.example.util.LocaleHelper
+import com.example.util.StudioLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -74,8 +76,10 @@ data class EditorUiState(
     val selectedAdjustment: AdjustmentType = AdjustmentType.EXPOSURE,
     val selectedLayerId: String? = null,
     val activeProjectId: String? = null,
+    val activeProjectTitle: String? = null,
     val activeTemplateId: String? = null,
     val isComparingOriginal: Boolean = false,
+    val isSplitCompareMode: Boolean = false,
     val isLoadingImage: Boolean = false,
     val isSavingProject: Boolean = false,
     val errorMessageRes: Int? = null,
@@ -187,8 +191,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 selectedAdjustment = AdjustmentType.EXPOSURE,
                 selectedLayerId = null,
                 activeProjectId = null,
+                activeProjectTitle = null,
                 activeTemplateId = null,
-                isComparingOriginal = false
+                isComparingOriginal = false,
+                isSplitCompareMode = false
             )
         }
 
@@ -246,8 +252,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 selectedAdjustment = AdjustmentType.EXPOSURE,
                 selectedLayerId = restoredEdit.layers.lastOrNull()?.id,
                 activeProjectId = project.id,
+                activeProjectTitle = project.title,
                 activeTemplateId = project.activeTemplateId,
-                isComparingOriginal = false
+                isComparingOriginal = false,
+                isSplitCompareMode = false
             )
         }
 
@@ -292,9 +300,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _editorState.update { it.copy(isSavingProject = true) }
         viewModelScope.launch {
             runCatching {
+                val localizedCtx = LocaleHelper.wrapContext(appContext)
                 val timeLabel = SimpleDateFormat("MMM dd HH:mm", Locale.getDefault()).format(Date())
                 val resolvedTitle = customTitle?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: "${appContext.getString(R.string.project_default_title)} • $timeLabel"
+                    ?: snapshot.activeProjectTitle
+                    ?: "${localizedCtx.getString(R.string.project_default_title)} • $timeLabel"
 
                 val saved = projectRepository.saveProject(
                     existingProjectId = snapshot.activeProjectId,
@@ -307,6 +317,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 _editorState.update {
                     it.copy(
                         activeProjectId = saved.id,
+                        activeProjectTitle = saved.title,
                         isSavingProject = false,
                         toastMessageRes = R.string.project_saved_toast
                     )
@@ -354,6 +365,25 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setComparingOriginal(comparing: Boolean) {
         _editorState.update { it.copy(isComparingOriginal = comparing) }
+    }
+
+    fun toggleSplitCompare() {
+        _editorState.update { it.copy(isSplitCompareMode = !it.isSplitCompareMode) }
+    }
+
+    fun applyLocalAutoEnhance() {
+        val base = _editorState.value.originalBitmap ?: return
+        viewModelScope.launch {
+            val computed = withContext(Dispatchers.Default) {
+                PhotoProcessor.computeAutoEnhanceAdjustments(base)
+            }
+            val current = _editorState.value.editState
+            val merged = current.adjustments.toMutableMap().apply {
+                putAll(computed)
+            }
+            commitEditState(current.copy(adjustments = merged))
+            _editorState.update { it.copy(toastMessageRes = R.string.toast_auto_fix_applied) }
+        }
     }
 
     fun toggleGridOverlay(defaultSetting: Boolean) {
@@ -498,6 +528,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             colorIndex = preset.colorIndex,
             bgColorIndex = preset.bgColorIndex,
             hasBackdrop = true
+        )
+        commitEditState(current.copy(layers = current.layers + newItem))
+        _editorState.update { it.copy(selectedLayerId = newItem.id) }
+    }
+
+    fun addWatermarkLayer(watermarkText: String) {
+        val current = _editorState.value.editState
+        val newItem = LayerItem(
+            id = UUID.randomUUID().toString(),
+            kind = LayerKind.TEXT,
+            text = watermarkText,
+            xNorm = 0.78f,
+            yNorm = 0.90f,
+            fontScale = 0.68f,
+            colorIndex = 0,
+            fontStyle = com.example.model.TextFontStyle.MONO,
+            hasBackdrop = false,
+            opacity = 0.72f
         )
         commitEditState(current.copy(layers = current.layers + newItem))
         _editorState.update { it.copy(selectedLayerId = newItem.id) }
@@ -800,6 +848,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setThemeMode(mode: StudioThemeMode) {
         viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    }
+
+    fun setLanguage(language: StudioLanguage) {
+        LocaleHelper.saveLanguageSync(appContext, language)
+        viewModelScope.launch { settingsRepository.setLanguage(language) }
     }
 
     fun setDefaultExportFormat(format: ExportFormat) {

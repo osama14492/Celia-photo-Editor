@@ -60,6 +60,7 @@ import com.example.R
 import com.example.data.StudioSettings
 import com.example.model.ExportFormat
 import com.example.ui.theme.StudioThemeMode
+import com.example.util.StudioLanguage
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -68,6 +69,7 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     settings: StudioSettings,
     onBack: () -> Unit,
+    onSelectLanguage: (StudioLanguage) -> Unit,
     onSelectTheme: (StudioThemeMode) -> Unit,
     onSelectExportFormat: (ExportFormat) -> Unit,
     onSelectExportQuality: (Int) -> Unit,
@@ -128,6 +130,28 @@ fun SettingsScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
+                // Language Card
+                SettingsCard(title = stringResource(R.string.settings_language)) {
+                    ThemeOptionRow(
+                        label = stringResource(R.string.lang_system),
+                        selected = settings.language == StudioLanguage.SYSTEM,
+                        onClick = { onSelectLanguage(StudioLanguage.SYSTEM) },
+                        testTag = "lang_system_option"
+                    )
+                    ThemeOptionRow(
+                        label = stringResource(R.string.lang_arabic),
+                        selected = settings.language == StudioLanguage.ARABIC,
+                        onClick = { onSelectLanguage(StudioLanguage.ARABIC) },
+                        testTag = "lang_arabic_option"
+                    )
+                    ThemeOptionRow(
+                        label = stringResource(R.string.lang_english),
+                        selected = settings.language == StudioLanguage.ENGLISH,
+                        onClick = { onSelectLanguage(StudioLanguage.ENGLISH) },
+                        testTag = "lang_english_option"
+                    )
+                }
+
                 // Appearance Card
                 SettingsCard(title = stringResource(R.string.settings_appearance)) {
                     ThemeOptionRow(

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -14,11 +15,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -58,14 +68,18 @@ private enum class CropHandle {
 @Composable
 fun EditorCanvas(
     displayedBitmap: Bitmap?,
+    originalBitmap: Bitmap?,
+    hasEdits: Boolean,
     isLoading: Boolean,
     isAiBusy: Boolean,
     activeTab: EditorToolTab,
     isComparingOriginal: Boolean,
+    isSplitCompareMode: Boolean,
     showRuleOfThirdsGrid: Boolean,
     cropRect: NormalizedCropRect,
     aspectRatio: CropAspectRatio,
     selectedLayer: LayerItem?,
+    onToggleSplitCompare: () -> Unit,
     onCropRectChange: (NormalizedCropRect) -> Unit,
     onCropGestureEnd: () -> Unit,
     onMoveLayerLive: (String, Float, Float) -> Unit,
@@ -74,6 +88,7 @@ fun EditorCanvas(
 ) {
     var zoomScale by remember { mutableFloatStateOf(1f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
+    var splitFraction by remember { mutableFloatStateOf(0.5f) }
 
     val activeCropRect by rememberUpdatedState(cropRect)
     val activeAspectRatio by rememberUpdatedState(aspectRatio)
@@ -122,11 +137,17 @@ fun EditorCanvas(
             size = Size(imageDrawW, imageDrawH)
         )
 
+        val splitEnabled = isSplitCompareMode &&
+            hasEdits &&
+            originalBitmap != null &&
+            activeTab != EditorToolTab.CROP &&
+            !isComparingOriginal
+
         val imageModifier = Modifier
             .fillMaxSize()
             .padding(12.dp)
             .graphicsLayer {
-                if (activeTab != EditorToolTab.CROP) {
+                if (activeTab != EditorToolTab.CROP && !splitEnabled) {
                     scaleX = zoomScale
                     scaleY = zoomScale
                     translationX = panOffset.x
@@ -134,9 +155,9 @@ fun EditorCanvas(
                 }
             }
             .let { baseMod ->
-                when (activeTab) {
-                    EditorToolTab.CROP -> baseMod
-                    EditorToolTab.LAYERS, EditorToolTab.DESIGN -> {
+                when {
+                    activeTab == EditorToolTab.CROP || splitEnabled -> baseMod
+                    activeTab == EditorToolTab.LAYERS || activeTab == EditorToolTab.DESIGN -> {
                         if (selectedLayer != null && !selectedLayer.isLocked) {
                             baseMod.pointerInput(selectedLayer.id) {
                                 detectDragGestures(
@@ -190,15 +211,82 @@ fun EditorCanvas(
                 }
             }
 
-        Image(
-            bitmap = displayedBitmap.asImageBitmap(),
-            contentDescription = stringResource(R.string.app_name),
-            contentScale = ContentScale.Fit,
-            modifier = imageModifier
-        )
+        if (splitEnabled && originalBitmap != null) {
+            val leftClip = remember(splitFraction) {
+                GenericShape { size, _ ->
+                    val cut = size.width * splitFraction.coerceIn(0.08f, 0.92f)
+                    moveTo(0f, 0f)
+                    lineTo(cut, 0f)
+                    lineTo(cut, size.height)
+                    lineTo(0f, size.height)
+                    close()
+                }
+            }
+            val rightClip = remember(splitFraction) {
+                GenericShape { size, _ ->
+                    val cut = size.width * splitFraction.coerceIn(0.08f, 0.92f)
+                    moveTo(cut, 0f)
+                    lineTo(size.width, 0f)
+                    lineTo(size.width, size.height)
+                    lineTo(cut, size.height)
+                    close()
+                }
+            }
+            Image(
+                bitmap = originalBitmap.asImageBitmap(),
+                contentDescription = stringResource(R.string.badge_original),
+                contentScale = ContentScale.Fit,
+                modifier = imageModifier.clip(leftClip)
+            )
+            Image(
+                bitmap = displayedBitmap.asImageBitmap(),
+                contentDescription = stringResource(R.string.badge_edited),
+                contentScale = ContentScale.Fit,
+                modifier = imageModifier.clip(rightClip)
+            )
 
-        // Subtle Rule-of-Thirds Grid overlay when enabled (and not in crop mode which draws its own)
-        if (showRuleOfThirdsGrid && activeTab != EditorToolTab.CROP && !isComparingOriginal) {
+            val accent = MaterialTheme.colorScheme.primary
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(imageBounds) {
+                        detectDragGestures { change, _ ->
+                            change.consume()
+                            val normX = (change.position.x - imageBounds.left) /
+                                imageBounds.width.coerceAtLeast(1f)
+                            splitFraction = normX.coerceIn(0.08f, 0.92f)
+                        }
+                    }
+            ) {
+                val x = imageBounds.left + imageBounds.width * splitFraction.coerceIn(0.08f, 0.92f)
+                drawLine(
+                    color = accent,
+                    start = Offset(x, imageBounds.top),
+                    end = Offset(x, imageBounds.bottom),
+                    strokeWidth = 2.5.dp.toPx()
+                )
+                drawCircle(
+                    color = accent,
+                    radius = 12.dp.toPx(),
+                    center = Offset(x, imageBounds.center.y)
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 6.dp.toPx(),
+                    center = Offset(x, imageBounds.center.y)
+                )
+            }
+        } else {
+            Image(
+                bitmap = displayedBitmap.asImageBitmap(),
+                contentDescription = stringResource(R.string.app_name),
+                contentScale = ContentScale.Fit,
+                modifier = imageModifier
+            )
+        }
+
+        // Subtle Rule-of-Thirds Grid overlay
+        if (showRuleOfThirdsGrid && activeTab != EditorToolTab.CROP && !isComparingOriginal && !splitEnabled) {
             val gridColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.22f)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val rect = imageBounds
@@ -319,13 +407,11 @@ fun EditorCanvas(
                 val cropW = rightPx - leftPx
                 val cropH = bottomPx - topPx
 
-                // Dim outside crop region
                 drawRect(scrimColor, Offset(imageBounds.left, imageBounds.top), Size(imageBounds.width, topPx - imageBounds.top))
                 drawRect(scrimColor, Offset(imageBounds.left, bottomPx), Size(imageBounds.width, imageBounds.bottom - bottomPx))
                 drawRect(scrimColor, Offset(imageBounds.left, topPx), Size(leftPx - imageBounds.left, cropH))
                 drawRect(scrimColor, Offset(rightPx, topPx), Size(imageBounds.right - rightPx, cropH))
 
-                // Rule of thirds inside crop box
                 for (i in 1..2) {
                     val x = leftPx + cropW * (i / 3f)
                     drawLine(borderColor.copy(alpha = 0.4f), Offset(x, topPx), Offset(x, bottomPx), 1.dp.toPx())
@@ -333,7 +419,6 @@ fun EditorCanvas(
                     drawLine(borderColor.copy(alpha = 0.4f), Offset(leftPx, y), Offset(rightPx, y), 1.dp.toPx())
                 }
 
-                // Crop border
                 drawRect(
                     color = borderColor,
                     topLeft = Offset(leftPx, topPx),
@@ -341,44 +426,115 @@ fun EditorCanvas(
                     style = Stroke(width = 1.5.dp.toPx())
                 )
 
-                // L-shaped corner handles
                 val handleLen = 18.dp.toPx()
                 val handleStroke = 3.5.dp.toPx()
-                // Top-left
                 drawLine(accentColor, Offset(leftPx, topPx), Offset(leftPx + handleLen, topPx), handleStroke)
                 drawLine(accentColor, Offset(leftPx, topPx), Offset(leftPx, topPx + handleLen), handleStroke)
-                // Top-right
                 drawLine(accentColor, Offset(rightPx, topPx), Offset(rightPx - handleLen, topPx), handleStroke)
                 drawLine(accentColor, Offset(rightPx, topPx), Offset(rightPx, topPx + handleLen), handleStroke)
-                // Bottom-left
                 drawLine(accentColor, Offset(leftPx, bottomPx), Offset(leftPx + handleLen, bottomPx), handleStroke)
                 drawLine(accentColor, Offset(leftPx, bottomPx), Offset(leftPx, bottomPx - handleLen), handleStroke)
-                // Bottom-right
                 drawLine(accentColor, Offset(rightPx, bottomPx), Offset(rightPx - handleLen, bottomPx), handleStroke)
                 drawLine(accentColor, Offset(rightPx, bottomPx), Offset(rightPx, bottomPx - handleLen), handleStroke)
             }
         }
 
-        // Before / After Comparison Badge
+        // Before / After Comparison Badge or Split labels
         AnimatedVisibility(
-            visible = isComparingOriginal,
+            visible = isComparingOriginal || splitEnabled,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 14.dp)
+                .padding(top = 12.dp)
         ) {
+            if (splitEnabled) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.badge_original),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.badge_edited),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    tonalElevation = 4.dp
+                ) {
+                    Text(
+                        text = stringResource(R.string.badge_original),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+
+        // Floating Split Compare Toggle Pill when edits exist
+        if (hasEdits && activeTab != EditorToolTab.CROP && !isAiBusy) {
             Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleSplitCompare)
+                    .testTag("split_compare_toggle"),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                color = if (isSplitCompareMode) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
+                },
                 tonalElevation = 4.dp
             ) {
-                Text(
-                    text = stringResource(R.string.badge_original),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Compare,
+                        contentDescription = stringResource(R.string.cd_split_compare),
+                        tint = if (isSplitCompareMode) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isSplitCompareMode) {
+                            stringResource(R.string.badge_edited)
+                        } else {
+                            stringResource(R.string.badge_original)
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSplitCompareMode) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                }
             }
         }
 

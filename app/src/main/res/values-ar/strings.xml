@@ -20,7 +20,10 @@
     <string name="cd_redo">إعادة</string>
     <string name="cd_reset">إعادة تعيين التعديلات</string>
     <string name="cd_compare">اضغط مطولاً للمقارنة</string>
+    <string name="cd_split_compare">مقارنة قبل وبعد بالسحب</string>
     <string name="cd_grid_toggle">إظهار أو إخفاء شبكة الأثلاث</string>
+    <string name="cd_more_options">خيارات إضافية</string>
+    <string name="cd_switch_language">تغيير اللغة</string>
     <string name="action_export">تصدير</string>
     <string name="badge_original">الأصل</string>
     <string name="badge_edited">معدل</string>
@@ -51,6 +54,8 @@
     <string name="sticker_best">الأكثر مبيعاً</string>
     <string name="sticker_limited">كمية محدودة</string>
     <string name="sticker_free_ship">شحن مجاني</string>
+    <string name="layer_add_watermark">علامة مائية</string>
+    <string name="watermark_text">© Celia Studio</string>
 
     <!-- AI Studio -->
     <string name="ai_studio_title">استوديو سيليا الذكي</string>
@@ -108,7 +113,10 @@
     <string name="adj_fade">التلاشي</string>
     <string name="adj_vignette">التظليل</string>
     <string name="adj_sharpness">الحدة</string>
+    <string name="adj_grain">تحبب الفيلم</string>
     <string name="adj_sepia">سيبيا</string>
+    <string name="action_auto_fix">تحسين تلقائي فوري</string>
+    <string name="toast_auto_fix_applied">تم تطبيق التوازن التلقائي</string>
     <string name="label_filter_intensity">قوة الفلتر</string>
 
     <!-- Filters -->
@@ -187,9 +195,16 @@
     <string name="dialog_cancel">إلغاء</string>
     <string name="dialog_delete_recent">إزالة من التصديرات الأخيرة؟</string>
     <string name="dialog_delete">إزالة</string>
+    <string name="dialog_save_project_title">حفظ مسودة المشروع</string>
+    <string name="dialog_save_project_hint">اسم المشروع</string>
+    <string name="dialog_save_confirm">حفظ</string>
 
     <!-- Settings -->
     <string name="settings_title">إعدادات الاستوديو</string>
+    <string name="settings_language">اللغة</string>
+    <string name="lang_system">لغة الجهاز</string>
+    <string name="lang_arabic">العربية</string>
+    <string name="lang_english">English (الإنجليزية)</string>
     <string name="settings_appearance">المظهر</string>
     <string name="settings_theme_dark">غرفة التحميض الداكنة (موصى به)</string>
     <string name="settings_theme_light">الاستوديو الفاتح</string>

@@ -104,6 +104,7 @@ fun LayersToolPanel(
     layers: List<LayerItem>,
     selectedLayer: LayerItem?,
     onAddTextLayer: () -> Unit,
+    onAddWatermark: (String) -> Unit,
     onAddStickerBadge: (RegisteredStickerPreset, String) -> Unit,
     onSelectLayer: (String) -> Unit,
     onUpdateSelectedLayer: ((LayerItem) -> LayerItem) -> Unit,
@@ -114,6 +115,8 @@ fun LayersToolPanel(
     onToggleLock: (String) -> Unit,
     onRemoveLayer: (String) -> Unit
 ) {
+    val watermarkSeed = stringResource(R.string.watermark_text)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -141,6 +144,22 @@ fun LayersToolPanel(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(R.string.text_add),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            FilledTonalButton(
+                onClick = { onAddWatermark(watermarkSeed) },
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("add_watermark_button"),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.layer_add_watermark),
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -447,42 +466,57 @@ fun AiStudioPanel(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.ai_studio_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(R.string.ai_smart_tone_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            FilledTonalButton(
-                onClick = onRunSmartTone,
-                enabled = !isBusy,
+            Row(
                 modifier = Modifier
-                    .height(48.dp)
-                    .testTag("ai_smart_tone_button"),
-                shape = RoundedCornerShape(12.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.AutoAwesome,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.ai_smart_tone),
-                    style = MaterialTheme.typography.labelLarge
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.ai_studio_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.ai_smart_tone_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = onRunSmartTone,
+                    enabled = !isBusy,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .height(44.dp)
+                        .testTag("ai_smart_tone_button"),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.ai_smart_tone),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 

@@ -22,11 +22,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Brightness6
 import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.Gradient
+import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.HdrStrong
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Refresh
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.outlined.Tonality
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Vignette
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -162,7 +165,8 @@ fun AdjustToolPanel(
     onSelectAdjustment: (AdjustmentType) -> Unit,
     onValueChange: (AdjustmentType, Float) -> Unit,
     onGestureEnd: () -> Unit,
-    onResetSingle: (AdjustmentType) -> Unit
+    onResetSingle: (AdjustmentType) -> Unit,
+    onAutoEnhance: () -> Unit
 ) {
     val currentVal = editState.getAdjustment(selectedAdjustment)
 
@@ -170,8 +174,35 @@ fun AdjustToolPanel(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.End
+        ) {
+            FilledTonalButton(
+                onClick = onAutoEnhance,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .height(36.dp)
+                    .testTag("local_auto_fix_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AutoFixHigh,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.action_auto_fix),
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        }
+
         LabeledSliderRow(
             label = stringResource(selectedAdjustment.labelRes),
             value = currentVal,
@@ -575,6 +606,7 @@ private fun adjustmentIcon(type: AdjustmentType): ImageVector = when (type) {
     AdjustmentType.FADE -> Icons.Outlined.Tune
     AdjustmentType.VIGNETTE -> Icons.Outlined.Vignette
     AdjustmentType.SHARPNESS -> Icons.Outlined.HdrStrong
+    AdjustmentType.GRAIN -> Icons.Outlined.Grain
     AdjustmentType.SEPIA -> Icons.Outlined.Palette
 }
 

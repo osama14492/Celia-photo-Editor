@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -25,6 +26,8 @@ import com.example.ui.screens.ExportScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StudioHomeScreen
 import com.example.ui.theme.CeliaPhotoEditorTheme
+import com.example.util.LocaleHelper
+import com.example.util.StudioLanguage
 import com.example.viewmodel.StudioViewModel
 import java.io.File
 
@@ -34,6 +37,10 @@ const val ROUTE_EXPORT = "export"
 const val ROUTE_SETTINGS = "settings"
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
@@ -94,9 +101,15 @@ class MainActivity : ComponentActivity() {
                     startDestination = ROUTE_STUDIO_HOME
                 ) {
                     composable(ROUTE_STUDIO_HOME) {
+                        val applyLanguage: (StudioLanguage) -> Unit = { language ->
+                            viewModel.setLanguage(language)
+                            LocaleHelper.switchLanguage(this@MainActivity, this@MainActivity, language)
+                        }
                         StudioHomeScreen(
                             recentExports = settings.recentExports,
                             savedProjects = savedProjects,
+                            currentLanguage = settings.language,
+                            onSwitchLanguage = applyLanguage,
                             onPickPhoto = {
                                 photoPickerLauncher.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -167,7 +180,9 @@ class MainActivity : ComponentActivity() {
                             onBackConfirmed = {
                                 navController.popBackStack()
                             },
-                            onSaveProject = { viewModel.saveCurrentProject() },
+                            onSaveProject = { customTitle ->
+                                viewModel.saveCurrentProject(customTitle)
+                            },
                             onExportClick = {
                                 viewModel.resetExportState()
                                 navController.navigate(ROUTE_EXPORT) {
@@ -180,11 +195,13 @@ class MainActivity : ComponentActivity() {
                             onSelectTab = viewModel::selectTab,
                             onToggleGrid = { viewModel.toggleGridOverlay(settings.showRuleOfThirdsGrid) },
                             onCompareChange = viewModel::setComparingOriginal,
+                            onToggleSplitCompare = viewModel::toggleSplitCompare,
                             onSelectFilter = viewModel::applyFilter,
                             onFilterIntensityChange = viewModel::updateFilterIntensityLive,
                             onSelectAdjustment = viewModel::selectAdjustment,
                             onAdjustmentChange = viewModel::updateAdjustmentLive,
                             onResetSingleAdjustment = viewModel::resetSingleAdjustment,
+                            onAutoEnhance = viewModel::applyLocalAutoEnhance,
                             onRotateLeft = viewModel::rotateLeft,
                             onRotateRight = viewModel::rotateRight,
                             onFlipH = viewModel::toggleFlipHorizontal,
@@ -194,6 +211,7 @@ class MainActivity : ComponentActivity() {
                             onCropRectChange = viewModel::updateCropRectLive,
                             onResetCrop = viewModel::resetCrop,
                             onAddTextLayer = viewModel::addTextLayer,
+                            onAddWatermark = viewModel::addWatermarkLayer,
                             onAddStickerBadge = viewModel::addStickerBadge,
                             onSelectLayer = viewModel::selectLayer,
                             onUpdateSelectedLayer = viewModel::updateSelectedLayer,
@@ -237,6 +255,10 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(
                             settings = settings,
                             onBack = { navController.popBackStack() },
+                            onSelectLanguage = { language ->
+                                viewModel.setLanguage(language)
+                                LocaleHelper.switchLanguage(this@MainActivity, this@MainActivity, language)
+                            },
                             onSelectTheme = viewModel::setThemeMode,
                             onSelectExportFormat = viewModel::setDefaultExportFormat,
                             onSelectExportQuality = viewModel::setDefaultExportQuality,

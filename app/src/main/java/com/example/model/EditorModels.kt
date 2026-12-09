@@ -40,6 +40,7 @@ enum class AdjustmentType(
     FADE(R.string.adj_fade, 0f, 100f, 0f),
     VIGNETTE(R.string.adj_vignette, 0f, 100f, 0f),
     SHARPNESS(R.string.adj_sharpness, 0f, 100f, 0f),
+    GRAIN(R.string.adj_grain, 0f, 100f, 0f),
     SEPIA(R.string.adj_sepia, 0f, 100f, 0f)
 }
 

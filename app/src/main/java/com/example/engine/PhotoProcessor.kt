@@ -486,9 +486,10 @@ object PhotoProcessor {
         val shadows = state.getAdjustment(AdjustmentType.SHADOWS) / 100f
         val vibrance = state.getAdjustment(AdjustmentType.VIBRANCE) / 100f
         val sharpness = (state.getAdjustment(AdjustmentType.SHARPNESS) / 100f).coerceIn(0f, 1f)
+        val grain = (state.getAdjustment(AdjustmentType.GRAIN) / 100f).coerceIn(0f, 1f)
 
         val needsTonePass = abs(highlights) > 0.01f || abs(shadows) > 0.01f || abs(vibrance) > 0.01f
-        if (!needsTonePass && sharpness <= 0.01f) return source
+        if (!needsTonePass && sharpness <= 0.01f && grain <= 0.01f) return source
 
         val w = source.width
         val h = source.height
@@ -575,7 +576,78 @@ object PhotoProcessor {
             pixels
         }
 
+        if (grain > 0.01f) {
+            val maxNoise = (grain * 34f).roundToInt().coerceAtLeast(1)
+            val span = maxNoise * 2 + 1
+            for (i in finalPixels.indices) {
+                val c = finalPixels[i]
+                val a = (c ushr 24) and 0xFF
+                var hash = (i * 0x27d4eb2d) xor (i ushr 15)
+                hash = (hash * 0x165667b1)
+                val delta = ((hash and 0x7FFFFFFF) % span) - maxNoise
+                val r = (((c ushr 16) and 0xFF) + delta).coerceIn(0, 255)
+                val g = (((c ushr 8) and 0xFF) + delta).coerceIn(0, 255)
+                val b = ((c and 0xFF) + delta).coerceIn(0, 255)
+                finalPixels[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+
         return Bitmap.createBitmap(finalPixels, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    fun computeAutoEnhanceAdjustments(bitmap: Bitmap): Map<AdjustmentType, Float> {
+        val sampleW = min(160, bitmap.width).coerceAtLeast(1)
+        val sampleH = min(160, bitmap.height).coerceAtLeast(1)
+        val sampled = Bitmap.createScaledBitmap(bitmap, sampleW, sampleH, true)
+        val pixels = IntArray(sampleW * sampleH)
+        sampled.getPixels(pixels, 0, sampleW, 0, 0, sampleW, sampleH)
+        if (sampled !== bitmap) sampled.recycle()
+
+        var lumSum = 0.0
+        var satSum = 0.0
+        var darkCount = 0
+        var brightCount = 0
+        var rSum = 0.0
+        var bSum = 0.0
+
+        for (c in pixels) {
+            val r = ((c ushr 16) and 0xFF) / 255f
+            val g = ((c ushr 8) and 0xFF) / 255f
+            val b = (c and 0xFF) / 255f
+            val lum = 0.299f * r + 0.587f * g + 0.114f * b
+            val maxC = max(r, max(g, b))
+            val minC = min(r, min(g, b))
+            lumSum += lum
+            satSum += (maxC - minC)
+            rSum += r
+            bSum += b
+            if (lum < 0.22f) darkCount++
+            if (lum > 0.82f) brightCount++
+        }
+
+        val count = pixels.size.coerceAtLeast(1)
+        val avgLum = (lumSum / count).toFloat()
+        val avgSat = (satSum / count).toFloat()
+        val darkRatio = darkCount.toFloat() / count
+        val brightRatio = brightCount.toFloat() / count
+        val warmthBias = ((bSum - rSum) / count).toFloat()
+
+        val exposure = ((0.50f - avgLum) * 58f).coerceIn(-22f, 26f)
+        val shadows = (darkRatio * 68f).coerceIn(0f, 34f)
+        val highlights = (-brightRatio * 64f).coerceIn(-32f, 0f)
+        val contrast = if (darkRatio < 0.12f && brightRatio < 0.12f) 18f else 10f
+        val vibrance = ((0.28f - avgSat) * 85f).coerceIn(6f, 28f)
+        val warmth = (warmthBias * 38f).coerceIn(-12f, 14f)
+
+        return mapOf(
+            AdjustmentType.EXPOSURE to exposure,
+            AdjustmentType.CONTRAST to contrast,
+            AdjustmentType.HIGHLIGHTS to highlights,
+            AdjustmentType.SHADOWS to shadows,
+            AdjustmentType.VIBRANCE to vibrance,
+            AdjustmentType.WARMTH to warmth,
+            AdjustmentType.SHARPNESS to 14f
+        )
     }
 
     private fun applyVignette(source: Bitmap, vignettePercent: Float): Bitmap {

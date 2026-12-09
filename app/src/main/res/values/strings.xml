@@ -20,7 +20,10 @@
     <string name="cd_redo">Redo</string>
     <string name="cd_reset">Reset all edits</string>
     <string name="cd_compare">Hold to compare original</string>
+    <string name="cd_split_compare">Split before/after slider</string>
     <string name="cd_grid_toggle">Toggle rule of thirds grid</string>
+    <string name="cd_more_options">More tools</string>
+    <string name="cd_switch_language">Switch Language</string>
     <string name="action_export">Export</string>
     <string name="badge_original">ORIGINAL</string>
     <string name="badge_edited">EDITED</string>
@@ -51,6 +54,8 @@
     <string name="sticker_best">BEST SELLER</string>
     <string name="sticker_limited">LIMITED</string>
     <string name="sticker_free_ship">FREE SHIPPING</string>
+    <string name="layer_add_watermark">Watermark</string>
+    <string name="watermark_text">© Celia Studio</string>
 
     <!-- AI Studio -->
     <string name="ai_studio_title">Celia AI Studio</string>
@@ -108,7 +113,10 @@
     <string name="adj_fade">Fade</string>
     <string name="adj_vignette">Vignette</string>
     <string name="adj_sharpness">Sharpness</string>
+    <string name="adj_grain">Film Grain</string>
     <string name="adj_sepia">Sepia</string>
+    <string name="action_auto_fix">Instant Auto Fix</string>
+    <string name="toast_auto_fix_applied">Auto balance applied</string>
     <string name="label_filter_intensity">Intensity</string>
 
     <!-- Filters -->
@@ -187,9 +195,16 @@
     <string name="dialog_cancel">Cancel</string>
     <string name="dialog_delete_recent">Remove from Recent Exports?</string>
     <string name="dialog_delete">Remove</string>
+    <string name="dialog_save_project_title">Save Project Draft</string>
+    <string name="dialog_save_project_hint">Project name</string>
+    <string name="dialog_save_confirm">Save</string>
 
     <!-- Settings -->
     <string name="settings_title">Studio Settings</string>
+    <string name="settings_language">Language</string>
+    <string name="lang_system">Match System</string>
+    <string name="lang_arabic">العربية (Arabic)</string>
+    <string name="lang_english">English</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme_dark">Darkroom (Recommended)</string>
     <string name="settings_theme_light">Light Studio</string>
